@@ -1,0 +1,69 @@
+/* 코리언클릭 톡 서비스워커 — 네트워크 우선(항상 최신) · 오프라인이면 마지막 캐시.
+   v1.0.0 (2026-12-27): 말문클릭 학생 전달함(student_messages · student_message_replies) 독립 채팅 PWA
+   · ₩0: 유료 API 없음 · 실시간 구독(onSnapshot) 없음 · 음성/영상 파일 저장 없음 */
+const VERSION = 'kct-v1.0.0';
+const CORE = [
+  './',
+  './index.html',
+  './manifest.json',
+  './icons/icon-192.png',
+  './icons/icon-512.png',
+  './icons/icon-maskable-512.png',
+  './icons/apple-touch-icon.png',
+  './icons/favicon-64.png',
+];
+
+self.addEventListener('install', (event) => {
+  event.waitUntil(
+    (async () => {
+      const cache = await caches.open(VERSION);
+      await Promise.allSettled(CORE.map((u) => cache.add(new Request(u, { cache: 'reload' }))));
+      await self.skipWaiting();
+    })()
+  );
+});
+
+self.addEventListener('activate', (event) => {
+  event.waitUntil(
+    (async () => {
+      const keys = await caches.keys();
+      await Promise.all(keys.filter((k) => k !== VERSION).map((k) => caches.delete(k)));
+      await self.clients.claim();
+    })()
+  );
+});
+
+self.addEventListener('message', (event) => {
+  if (event.data === 'SKIP_WAITING') self.skipWaiting();
+  if (event.data === 'GET_VERSION' && event.source) {
+    event.source.postMessage({ type: 'VERSION', version: VERSION });
+  }
+});
+
+self.addEventListener('fetch', (event) => {
+  const req = event.request;
+  if (req.method !== 'GET') return;
+  const url = new URL(req.url);
+  if (url.origin !== self.location.origin) return; // Firebase·번역 API 등은 그대로 네트워크
+
+  event.respondWith(
+    (async () => {
+      const cache = await caches.open(VERSION);
+      try {
+        const fresh = await fetch(req);
+        if (fresh && fresh.ok) {
+          cache.put(req, fresh.clone()).catch(() => {});
+        }
+        return fresh;
+      } catch (e) {
+        const hit = await cache.match(req, { ignoreSearch: true });
+        if (hit) return hit;
+        if (req.mode === 'navigate') {
+          const fallback = (await cache.match('./index.html')) || (await cache.match('./'));
+          if (fallback) return fallback;
+        }
+        return new Response('offline', { status: 503, statusText: 'Offline' });
+      }
+    })()
+  );
+});
