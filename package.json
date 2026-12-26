@@ -1,0 +1,23 @@
+{
+  "name": "koreanclick-talk",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "코리언클릭 톡 — 말문클릭 학생 전달함 독립 채팅 PWA (₩0)",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build && cp dist/index.html dist/404.html && touch dist/.nojekyll",
+    "preview": "vite preview --host 127.0.0.1 --port 4173",
+    "test": "vitest run --config vitest.config.js"
+  },
+  "dependencies": {
+    "firebase": "10.14.1",
+    "react": "18.3.1",
+    "react-dom": "18.3.1"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-react": "4.3.4",
+    "vite": "6.4.6",
+    "vitest": "3.2.7"
+  }
+}

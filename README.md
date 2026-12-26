@@ -1,0 +1,72 @@
+# 코리언클릭 톡 · KoreanClick Talk
+
+> 말문클릭(`malmoonclick.com`) **학생 전달함 ↔ 선생님 메시지**를 아주 단순한 **1:1 채팅 앱**으로 독립시킨 설치형 PWA (₩0).
+
+- 라이브: https://henry88587113-tech.github.io/koreanclick-talk/
+- 말문클릭과 **같은 Firebase 프로젝트(`korean-click-flow`) · 같은 컬렉션(`student_messages`, `student_message_replies`) · 같은 스키마**를 그대로 씁니다. 그래서 말문클릭에서 보낸 메시지가 여기에, 여기서 보낸 답장이 말문클릭 선생님 화면에 바로 보입니다. (규칙·말문클릭 코드는 건드리지 않음)
+- 아주 단순한 채팅 UX — 초1·70대도 3초에 이해: 큰 말풍선 · 큰 `[✅ 확인했어요]` 버튼 · 하단 입력 바(🎤 + ➤) · 첫 진입 3단계 안내 카드
+
+## 무엇을 하나요
+
+### 학생 (로그인 → 자동으로 학생 채팅방)
+- 선생님과의 **1:1 채팅방**: 내 언어로 번역된 메시지가 큰 말풍선으로 보임
+- 📌 고정 공지 · ⏳ 기한 배지 · 📊 내 학습 리포트(선생님이 보낸 실제 기록만, 지어내지 않음)
+- `🔊 읽어주기`(브라우저 Web Speech, 무료) · `한국어 원문 보기` 토글
+- 큰 초록 `[✅ 확인했어요]` 한 번 → 선생님께 바로 전달
+- 내 언어로 답장(+🎤 음성 입력) → 한국어로 자동 번역되어 저장 · 선생님 답장도 내 언어로
+- 안 읽은 메시지 빨간 배지 · 첫 진입 3단계 안내 카드(`?` 버튼으로 언제든 다시)
+- 11개 언어 UI: 한국어 · English · Tiếng Việt · Bahasa Indonesia · हिन्दी · မြန်မာ · 日本語 · 中文(简体) · Español · ไทย · العربية
+
+### 선생님 (관리자 이메일로 로그인 → 자동으로 선생님 전달함)
+- **채팅 인박스**: 학생 목록(마지막 메시지 미리보기 · 안 읽음 배지 · 답장 대기 표시 · 검색)
+- 학생을 누르면 **1:1 채팅방**: 학생의 외국어 답장이 한국어로 자동 번역(크게) + 원문 보기 · 빠른 답장 칩 · 🎤 음성 입력(ko-KR) · 답장 자동 번역
+- **＋ 📢 공지·숙제 보내기**: 한 줄 지시(`초급반한테 내일까지 숙제 내라고 전해줘`) 또는 원터치 템플릿 7종(📊 학습이력 보내기 포함) → **미리보기 확인 카드**(대상·기한·📌 고정·학생별 번역 수정·리포트 수치) → `[보내기]`를 눌러야만 전송
+- **📢 보낸 공지** 탭: 대상/확인/미확인/답장 통계 · 학생별 보기 · 🔔 안 읽은 학생만 다시 알림 · 📌 고정 · 📋 카톡·왓츠앱 복사 · 🗑 삭제 · 필터/검색
+
+## 비용 ₩0 · 안전
+- 번역: 기존 무료 `younggo-voice-api /api/tutor` (`tier: 'free'`) + 템플릿 정적 번역 폴백. 실패하면 원문 그대로(`translation_ok:false`). 유료 API 호출 없음.
+- 음성 입력: 브라우저 `SpeechRecognition`(무료) — 텍스트만 입력칸에 채움, 자동 발송 없음, 음성·영상 파일 저장 없음.
+- 읽어주기: 브라우저 `speechSynthesis`(무료).
+- Firestore: 실시간 구독(`onSnapshot`) 없음 — `firebase/firestore/lite` REST 로 화면을 열 때·창에 돌아올 때·`↻` 때만 bounded 조회.
+- 로그인 전에는 Firestore 를 전혀 읽지 않음. 학생 조회는 `where('student_uid','==',내 uid)` 뿐.
+- 모든 메시지·답장 문서에 `owner_user_id = student_uid` → 학생은 자기 문서만 갱신(기존 규칙 그대로).
+- 기존 규칙은 **읽기 공개** 그대로입니다(말문클릭과 동일 — 규칙 변경 없음).
+
+## 개발
+
+```bash
+npm install
+npm run dev        # 로컬 개발
+npm test           # 단위 테스트 24개 (파서·리포트·i18n·PWA 계약)
+npm run build      # dist/ 빌드 (상대 경로 base './')
+```
+
+배포: `dist/` 를 `gh-pages` 브랜치 루트에 올리면 GitHub Pages(`https://henry88587113-tech.github.io/koreanclick-talk/`)로 서빙됩니다.
+
+## 구조
+
+```
+index.html
+public/
+  manifest.json         # 코리언클릭 톡 / 클릭톡 · standalone · 아이콘 4종
+  sw.js                 # 네트워크 우선 + 오프라인 캐시 (VERSION = kct-v1.0.0)
+  icons/                # 192 · 512 · maskable · apple-touch · favicon
+src/
+  App.jsx               # 로그인 상태 → 역할(관리자=선생님 / 그 외=학생) 자동 분기
+  components/
+    LoginScreen.jsx     # 큰 Google 로그인 + 언어 선택 + 이메일 로그인 접기
+    InstallButton.jsx   # 📲 앱 설치 (beforeinstallprompt + iOS/카톡 안내)
+    OnboardingCard.jsx  # 첫 진입 3단계 안내 카드
+    StudentApp.jsx      # 학생 1:1 채팅방
+    TeacherApp.jsx      # 선생님 채팅 인박스 · 보낸 공지
+    TeacherRoom.jsx     # 선생님 ↔ 학생 1:1 채팅방
+    BroadcastSheet.jsx  # 한 줄 지시/템플릿 → 확인 카드 → 보내기
+  lib/
+    firebase.js         # korean-click-flow Firebase 초기화 + 관리자 이메일
+    messengerCore.js    # 말문클릭 studentMessenger.js 순수 로직(파서·명부·리포트·번역)
+    messengerService.js # Firestore 읽기/쓰기 (같은 컬렉션·스키마)
+    p21Translations.js  # 말문클릭 p21 메신저 문구 10개 언어
+    uiTranslations.js   # 독립 앱 문구 11개 언어 (+zh)
+    i18n.js · speech.js · gameNames.js · ui.js
+tests/messenger.test.js
+```
