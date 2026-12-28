@@ -391,6 +391,9 @@ export function buildRoster({
     s.levelTestScore = typeof a.level_test_score === 'number' ? a.level_test_score : null;
     s.appStatus = rejected ? 'rejected' : 'received';
     s.appliedAt = str(a.created_date || a.updated_at);
+    // 🎓 2027 정식 학생 분류용 — 지원서의 실제 상태(assigned 등)와 명시 등록상태 필드를 그대로 보존(읽기만)
+    s.appRawStatus = str(a.status || 'received') || 'received';
+    s.enrollmentField = str(a.enrollment_status || a.cohort_status || a.status_2027 || '');
   }
 
   // ② user_profiles — 닉네임·모국어·국가
@@ -407,6 +410,7 @@ export function buildRoster({
     s.countryCode = str(p.country_code).toUpperCase();
     s.uiLanguage = str(p.ui_language);
     s.profileUpdatedAt = str(p.updated_date);
+    s.profileEnrollmentField = str(p.enrollment_status || p.cohort_status || '');
     s.sources.push('profile');
   }
 
@@ -450,6 +454,9 @@ export function buildRoster({
       koreanLevel: s.koreanLevel || '',
       levelTestScore: s.levelTestScore ?? null,
       appStatus: s.appStatus || (activeSet.has(s.uid) ? 'received' : ''),
+      appRawStatus: s.appRawStatus || '',
+      enrollmentField: s.enrollmentField || '',
+      profileEnrollmentField: s.profileEnrollmentField || '',
       active: s.appStatus !== 'rejected',
       appliedAt: s.appliedAt || '',
       lastActiveAt: s.lastActiveAt || '',

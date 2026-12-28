@@ -496,3 +496,61 @@ img { max-width: 100%; }
 @media (min-width: 1100px) {
   .chat-scroll { padding-top: 22px; }
 }
+
+/* ───────────── 2027 정식 모수 분리 · 학습 상태 · 패널티 · 알림 가드 (2026-12-28) ───────────── */
+.chip-orange { background: #ffedd5; color: #9a3412; }
+.chip-black { background: #0f172a; color: #fff; }
+.inbox-breakdown { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; }
+.breakdown-hint { flex: 1 0 100%; font-size: 11px; font-weight: 600; color: #94a3b8; }
+.inbox-summary-sub { font-size: 12px; }
+.held-box { border: 1px solid #fcd34d; background: #fffbeb; border-radius: 14px; padding: 8px 10px; display: flex; flex-direction: column; gap: 6px; }
+.held-title { font-size: 12.5px; font-weight: 800; color: #92400e; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.held-item { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; background: #fff; border: 1px solid #fde68a; border-radius: 10px; padding: 6px 8px; }
+.held-text { flex: 1 1 160px; min-width: 0; font-size: 12px; font-weight: 700; color: #334155; overflow-wrap: anywhere; }
+.held-actions { display: inline-flex; gap: 4px; flex: 0 0 auto; }
+
+.student-filters { display: flex; flex-wrap: wrap; gap: 6px; }
+.filter-chip {
+  min-height: 34px; padding: 0 10px; border-radius: 999px; border: 1.5px solid var(--line);
+  background: #fff; color: #475569; font-size: 12px; font-weight: 800; white-space: nowrap;
+  display: inline-flex; align-items: center; gap: 4px;
+}
+.filter-chip b { font-size: 11px; color: #94a3b8; }
+.filter-chip.is-on { background: var(--indigo); border-color: var(--indigo); color: #fff; }
+.filter-chip.is-on b { color: #e0e7ff; }
+
+.chat-row-card { flex-direction: column; align-items: stretch; gap: 8px; }
+.chat-row-card.is-nonofficial { background: #f8fafc; }
+.chat-row-open { display: flex; align-items: center; gap: 12px; width: 100%; background: none; border: 0; padding: 0; text-align: left; color: inherit; }
+.chat-row-detail { margin-top: 3px; font-size: 12px; font-weight: 700; color: #475569; }
+.chat-row-actions { display: flex; flex-wrap: wrap; gap: 5px; padding-top: 6px; border-top: 1px dashed var(--line); }
+.quick-act {
+  min-height: 32px; padding: 0 9px; border-radius: 10px; border: 1.5px solid var(--line);
+  background: #fff; font-size: 11.5px; font-weight: 800; color: #334155; white-space: nowrap;
+}
+.quick-act.qa-indigo { background: #eef2ff; border-color: #c7d2fe; color: #3730a3; }
+.quick-act.qa-amber { background: #fef3c7; border-color: #fcd34d; color: #92400e; }
+.quick-act.qa-teal { background: #ccfbf1; border-color: #5eead4; color: #115e59; }
+.quick-act.qa-danger { background: #fff1f2; border-color: #fecdd3; color: #9f1239; }
+.quick-act.qa-black { background: #0f172a; border-color: #0f172a; color: #fff; }
+.quick-act.qa-ghost { background: #f8fafc; color: #475569; }
+
+.btn-danger { background: #e11d48; border-color: #e11d48; color: #fff; }
+.btn-danger:hover { background: #be123c; }
+.btn-danger:disabled { opacity: .5; }
+
+.penalty-card { max-width: 560px; }
+.penalty-now { margin: 0 0 8px; font-size: 14px; font-weight: 700; color: #334155; }
+.penalty-warn { margin: 0 0 10px; font-size: 14.5px; font-weight: 700; line-height: 1.55; color: #7f1d1d; }
+.penalty-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 8px; }
+.penalty-history { margin-top: 12px; border-top: 1px solid var(--line); padding-top: 10px; display: flex; flex-direction: column; gap: 6px; }
+.penalty-ev { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; background: #f8fafc; border: 1px solid var(--line); border-radius: 12px; padding: 6px 8px; font-size: 12px; }
+.penalty-ev-kind { font-weight: 800; color: #334155; }
+.penalty-ev-reason { flex: 1 1 100px; min-width: 0; font-weight: 600; color: #475569; overflow-wrap: anywhere; }
+.penalty-ev-date { font-size: 11px; font-weight: 700; color: #94a3b8; }
+.example-chip.is-on { border-color: var(--indigo); background: #eef2ff; color: var(--indigo-dark); }
+
+.guard-note { border-radius: 12px; padding: 8px 10px; font-size: 12.5px; font-weight: 700; line-height: 1.5; margin-bottom: 8px; }
+.guard-quiet { background: #1e1b4b; color: #e0e7ff; }
+.guard-blocked { background: #fef2f2; color: #991b1b; border: 1px solid #fecaca; }
+.draft-foot { flex-wrap: wrap; }

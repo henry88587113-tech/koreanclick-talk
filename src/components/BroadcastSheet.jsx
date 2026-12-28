@@ -19,6 +19,15 @@ import {
   sendTeacherMessages,
   newBatchId,
 } from '../lib/messengerService.js';
+import {
+  checkNotifyGuard,
+  buildDedupKey,
+  readHeld,
+  writeHeld,
+  isQuietHours,
+  GUARD_REASON_LABEL,
+  MAX_DAILY_PER_STUDENT,
+} from '../lib/teacherCore.js';
 import { startSpeechSession, micHintKey } from '../lib/speech.js';
 
 const EXAMPLES = [
@@ -47,13 +56,15 @@ function resolveRecipients(draft, roster, messages) {
  * 📢 공지·숙제 보내기 시트 — 한 줄 지시/템플릿 → 미리보기 확인 카드 → [보내기].
  *    [보내기]를 누르기 전에는 절대 전송되지 않는다(자동 발송 없음).
  */
-export default function BroadcastSheet({ open, initialDraft, onClose, roster, feed, sources, loadedAt, user, onSent, showToast, t }) {
+export default function BroadcastSheet({ open, initialDraft, onClose, roster, feed, sources, loadedAt, user, onSent, onHeldChange, showToast, t }) {
   const [instruction, setInstruction] = useState('');
   const [parseNote, setParseNote] = useState('');
   const [draft, setDraft] = useState(null);
   const [trBusy, setTrBusy] = useState(false);
   const [trTick, setTrTick] = useState(0);
   const [sending, setSending] = useState(false);
+  const [guardNow, setGuardNow] = useState(() => Date.now());
+  const [heldTick, setHeldTick] = useState(0);
   const [micListening, setMicListening] = useState(false);
   const [micHint, setMicHint] = useState('');
   const micRef = useRef(null);
@@ -66,6 +77,7 @@ export default function BroadcastSheet({ open, initialDraft, onClose, roster, fe
     setParseNote('');
     setMicHint('');
     setDraft(initialDraft || null);
+    setGuardNow(Date.now());
     if (initialDraft?.note) setParseNote(initialDraft.note);
     try { sheetRef.current?.scrollTo?.({ top: 0 }); } catch { /* noop */ }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -214,15 +226,32 @@ export default function BroadcastSheet({ open, initialDraft, onClose, roster, fe
     return hit;
   }, [draft, draftLangByUid]);
 
-  const onSendDraft = useCallback(async () => {
+  // 🛡 알림 가드(기획서 3.3) — 1일 최대 2건 · 22:00~08:30 KST 야간 방해금지 · dedup_key 중복 방지
+  const heldList = useMemo(() => { void heldTick; return readHeld(typeof window !== 'undefined' ? window.localStorage : null); }, [heldTick, open]);
+  const draftTrigger = draft?.trigger || '';
+  const guard = useMemo(
+    () => checkNotifyGuard({ recipients, messages: feed.messages || [], held: heldList, trigger: draftTrigger, now: guardNow }),
+    [recipients, feed.messages, heldList, draftTrigger, guardNow],
+  );
+
+  const onSendDraft = useCallback(async (force = false) => {
     if (!draft || sending) return;
     const textKo = String(draft.bodyKo || '').trim();
     if (!textKo) { showToast('보낼 내용이 비어 있어요.'); return; }
     if (!recipients.length) { showToast('받을 학생을 선택해 주세요.'); return; }
+    const now = Date.now();
+    const g = checkNotifyGuard({ recipients, messages: feed.messages || [], held: readHeld(typeof window !== 'undefined' ? window.localStorage : null), trigger: draftTrigger, now });
+    if (g.quiet && !force) {
+      showToast('🌙 야간 방해금지 시간(22:00~08:30 KST)이에요 — 보류하거나 [그래도 지금 보내기]를 눌러 주세요.');
+      return;
+    }
+    if (!g.allowed.length) {
+      showToast(`⛔ 보낼 수 없어요 — ${g.blocked.map((b) => `${b.name}: ${b.reasons.map((r) => GUARD_REASON_LABEL[r] || r).join(', ')}`).join(' / ')}`);
+      return;
+    }
     setSending(true);
     try {
-      const now = Date.now();
-      const items = recipients.map((s) => {
+      const items = g.allowed.map((s) => {
         const lang = recipientLangOf(s, draftLangByUid);
         const tr = translationFor(s);
         return {
@@ -236,20 +265,64 @@ export default function BroadcastSheet({ open, initialDraft, onClose, roster, fe
           pinned: !!draft.pinned,
           dueDate: draft.dueDate || '',
           dueLabel: draft.dueLabel || (draft.dueDate ? formatDueLabel(draft.dueDate) : ''),
+          trigger: draftTrigger,
+          dedupKey: (g.perUid[s.uid] && g.perUid[s.uid].dedupKey) || buildDedupKey({ trigger: draftTrigger, uid: s.uid, now }) || `${draft.batchId}:${s.uid}`,
         };
       });
       const res = await sendTeacherMessages({ teacher: user || {}, batchId: draft.batchId, items });
-      showToast(`✅ ${res.created.length}명에게 보냈어요${res.failed.length ? ` (실패 ${res.failed.length})` : ''}`);
+      const skipped = g.blocked.length ? ` · 건너뜀 ${g.blocked.length}명(1일 2건 상한/중복)` : '';
+      showToast(`✅ ${res.created.length}명에게 보냈어요${res.failed.length ? ` (실패 ${res.failed.length})` : ''}${skipped}`);
       setDraft(null);
       setInstruction('');
       setParseNote('');
+      if (onHeldChange) onHeldChange();
       if (onSent) onSent(res);
     } catch (e) {
       showToast(`보내기 실패: ${String(e?.message || e)}`);
     } finally {
       setSending(false);
     }
-  }, [draft, sending, recipients, draftLangByUid, translationFor, sources, user, onSent, showToast]);
+  }, [draft, sending, recipients, draftLangByUid, translationFor, sources, user, onSent, onHeldChange, showToast, feed.messages, draftTrigger]);
+
+  // 🌙 22:00~08:30 KST 야간 방해금지 — 보내지 않고 이 기기에 보류해 두고 09:00 이후에 보낸다.
+  const onHoldDraft = useCallback(() => {
+    if (!draft || sending) return;
+    const textKo = String(draft.bodyKo || '').trim();
+    if (!textKo) { showToast('보낼 내용이 비어 있어요.'); return; }
+    const now = Date.now();
+    const g = checkNotifyGuard({ recipients, messages: feed.messages || [], held: readHeld(typeof window !== 'undefined' ? window.localStorage : null), trigger: draftTrigger, now });
+    const recips = (g.allowed.length ? g.allowed : recipients).map((s) => {
+      const lang = recipientLangOf(s, draftLangByUid);
+      const tr = translationFor(s);
+      return {
+        uid: s.uid, name: s.name, classLabel: s.classLabel || '', lang,
+        translated: tr.text || textKo, translationOk: !!tr.ok,
+        dedupKey: (g.perUid[s.uid] && g.perUid[s.uid].dedupKey) || buildDedupKey({ trigger: draftTrigger, uid: s.uid, now }) || '',
+      };
+    });
+    const heldNow = readHeld(typeof window !== 'undefined' ? window.localStorage : null);
+    const item = {
+      id: `held_${now}_${Math.random().toString(36).slice(2, 7)}`,
+      batchId: draft.batchId || newBatchId(),
+      trigger: draftTrigger,
+      kind: draft.kind || 'text',
+      bodyKo: textKo,
+      dueDate: draft.dueDate || '',
+      dueLabel: draft.dueLabel || '',
+      pinned: !!draft.pinned,
+      recipients: recips,
+      createdAt: now,
+      releaseAt: (() => { const c = new Date(now + 9 * 3600000); const mins = c.getUTCHours() * 60 + c.getUTCMinutes(); return (mins < 510 ? now - mins * 60000 : now - mins * 60000 + 86400000) + 540 * 60000; })(),
+    };
+    writeHeld(typeof window !== 'undefined' ? window.localStorage : null, [...heldNow, item]);
+    setHeldTick((n) => n + 1);
+    if (onHeldChange) onHeldChange();
+    showToast(`🌙 야간 방해금지 — 보내지 않고 보류했어요 (${recips.length}명 · 08:30 이후 발송 가능)`);
+    setDraft(null);
+    setInstruction('');
+    setParseNote('');
+    onClose?.();
+  }, [draft, sending, recipients, draftLangByUid, translationFor, showToast, feed.messages, draftTrigger, onHeldChange, onClose]);
 
   if (!open) return null;
 
@@ -339,6 +412,18 @@ export default function BroadcastSheet({ open, initialDraft, onClose, roster, fe
                 <span className="draft-head-text">확인 카드 — 대상·번역을 확인하고 [보내기]를 누르면 전송돼요</span>
                 <button type="button" onClick={() => setDraft(null)} className="link-btn small" data-testid="draft-cancel-btn">✕ 취소</button>
               </div>
+
+              {/* 🛡 알림 가드 안내 (기획서 3.3) — 야간 방해금지 · 1일 2건 상한 · dedup_key 중복 방지 */}
+              {guard.quiet ? (
+                <div className="guard-note guard-quiet" data-testid="guard-quiet-note">
+                  🌙 지금은 <b>야간 방해금지 시간(22:00~08:30 KST)</b>이에요. 학생에게 부담이 되지 않도록 <b>보류</b>를 권해요 — 보류한 알림은 08:30 이후에 발송할 수 있어요.
+                </div>
+              ) : null}
+              {guard.blocked.length > 0 ? (
+                <div className="guard-note guard-blocked" data-testid="guard-blocked-note">
+                  ⛔ {guard.blocked.map((b) => `${b.name}(${b.reasons.map((r) => GUARD_REASON_LABEL[r] || r).join(' · ')})`).join(' / ')} — 이 학생은 이번 발송에서 빠져요. (1일 최대 {MAX_DAILY_PER_STUDENT}건 · 같은 알림 하루 1번)
+                </div>
+              ) : null}
 
               {/* 대상 */}
               <div className="draft-block">
@@ -511,15 +596,38 @@ export default function BroadcastSheet({ open, initialDraft, onClose, roster, fe
 
               <div className="draft-foot">
                 <button type="button" className="btn btn-ghost" onClick={() => setDraft(null)} data-testid="draft-cancel-btn2">취소</button>
-                <button
-                  type="button"
-                  onClick={onSendDraft}
-                  disabled={sending || trBusy || recipients.length === 0 || !String(draft.bodyKo || '').trim()}
-                  data-testid="draft-send-btn"
-                  className="btn btn-primary btn-big"
-                >
-                  {sending ? '보내는 중…' : `➤ 보내기 (${recipients.length}명)`}
-                </button>
+                {guard.quiet ? (
+                  <>
+                    <button
+                      type="button"
+                      className="btn btn-ghost"
+                      onClick={() => onSendDraft(true)}
+                      disabled={sending || trBusy || guard.allowed.length === 0 || !String(draft.bodyKo || '').trim()}
+                      data-testid="draft-send-now-btn"
+                    >
+                      그래도 지금 보내기
+                    </button>
+                    <button
+                      type="button"
+                      onClick={onHoldDraft}
+                      disabled={sending || !String(draft.bodyKo || '').trim() || recipients.length === 0}
+                      data-testid="draft-hold-btn"
+                      className="btn btn-primary btn-big"
+                    >
+                      🌙 보류해 두기 (08:30 이후 발송)
+                    </button>
+                  </>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => onSendDraft(false)}
+                    disabled={sending || trBusy || guard.allowed.length === 0 || !String(draft.bodyKo || '').trim()}
+                    data-testid="draft-send-btn"
+                    className="btn btn-primary btn-big"
+                  >
+                    {sending ? '보내는 중…' : `➤ 보내기 (${guard.allowed.length}명${guard.blocked.length ? ` · 제외 ${guard.blocked.length}` : ''})`}
+                  </button>
+                )}
               </div>
             </div>
           ) : null}

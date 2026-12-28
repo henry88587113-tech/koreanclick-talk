@@ -22,9 +22,12 @@ import {
 } from 'firebase/firestore/lite';
 import { db } from './firebase.js';
 import { buildRoster, buildLearningReport, translateFreeText, translateToKorean } from './messengerCore.js';
+import { PENALTY_COLLECTION, PENALTY_KINDS } from './teacherCore.js';
 
 export const MSG_COL = 'student_messages';
 export const REPLY_COL = 'student_message_replies';
+export const APPROVAL_COL = 'kcc_2027_approvals';
+export { PENALTY_COLLECTION };
 
 export const ADMIN_EMAILS = ['henry88587113@gmail.com', 'admin@malmunclick.com'];
 /** 한영 입트임(ko_en_speak_users)에 기록된 관리자 uid — 학생 명부에서 제외 */
@@ -46,6 +49,8 @@ const LIMITS = {
   levelAssessments: 150,
   messages: 300,
   replies: 500,
+  approvals: 150,
+  penalties: 300,
 };
 
 function rowsOf(snap) {
@@ -78,6 +83,8 @@ export async function loadMessengerAdminBundle() {
     studyStamps,
     listenSessions,
     levelAssessments,
+    approvals,
+    penalties,
   ] = await Promise.all([
     safeLimit('recruit_applications_2027', LIMITS.applications),
     safeLimit('user_profiles', LIMITS.profiles),
@@ -89,6 +96,8 @@ export async function loadMessengerAdminBundle() {
     safeLimit('study_stamps', LIMITS.studyStamps),
     safeLimit('listen_repeat_learning_sessions', LIMITS.listenSessions),
     safeLimit('level_assessments', LIMITS.levelAssessments),
+    safeLimit(APPROVAL_COL, LIMITS.approvals),
+    safeLimit(PENALTY_COLLECTION, LIMITS.penalties),
   ]);
 
   const adminUids = new Set(KNOWN_ADMIN_UIDS);
@@ -112,7 +121,7 @@ export async function loadMessengerAdminBundle() {
     adminUids: [...adminUids],
     sources: {
       applications, profiles, classroom, koenUsers, koenLogs, learningLogs,
-      learningSessions, studyStamps, listenSessions, levelAssessments,
+      learningSessions, studyStamps, listenSessions, levelAssessments, approvals, penalties,
     },
     counts: {
       applications: applications.length,
@@ -203,6 +212,9 @@ export async function sendTeacherMessages({ teacher, batchId, items }) {
       confirmed: false,
       confirmed_at: null,
       read_at: null,
+      // 📣 알림 가드(기획서 3.3): 같은 트리거·같은 학생·같은 날(KST) 중복 발송 방지 키
+      trigger_key: String(it.trigger || ''),
+      dedup_key: String(it.dedupKey || ''),
       qa: /QA-DELETE/i.test(textKo),
     };
     try {
@@ -314,6 +326,36 @@ export async function sendTeacherReply({ teacher, message, textKo, translation }
   };
   const ref = await addDoc(collection(db, REPLY_COL), reply);
   return { ok: true, reply: { id: ref.id, ...reply } };
+}
+
+/**
+ * 🚨 패널티 기록 추가 — 경고 +1(kind:'warning') · 되돌리기(kind:'undo') · 영구제적 확정(kind:'permanent') · 해제(kind:'reinstate')
+ *   · kct_penalties 컬렉션에 이벤트 문서 1건을 추가한다(읽기 공개 · 쓰기는 관리자만 — owner_user_id 를 넣지 않아 학생은 수정 못 함).
+ *   · 실패(오프라인·권한)해도 화면이 멈추지 않도록 오류를 그대로 throw 해서 호출자가 로컬 저장으로 대체하게 한다.
+ */
+export async function addPenaltyEvent({ student, kind = PENALTY_KINDS.warning, reason = '', teacher }) {
+  const uid = String(student?.uid || '');
+  if (!uid) throw new Error('no_student_uid');
+  const k = Object.values(PENALTY_KINDS).includes(kind) ? kind : PENALTY_KINDS.warning;
+  const docData = {
+    student_uid: uid,
+    student_name: String(student?.name || ''),
+    kind: k,
+    delta: k === PENALTY_KINDS.warning ? 1 : k === PENALTY_KINDS.undo ? -1 : 0,
+    reason: String(reason || '').trim().slice(0, 200),
+    created_at: nowIso(),
+    created_ts: Date.now(),
+    created_by: String(teacher?.email || ''),
+  };
+  const ref = await addDoc(collection(db, PENALTY_COLLECTION), docData);
+  return { id: ref.id, ...docData };
+}
+
+/** 패널티 이벤트 문서 삭제(되돌리기 · 관리자만 가능). */
+export async function deletePenaltyEvent(eventId) {
+  if (!eventId) return false;
+  await deleteDoc(doc(db, PENALTY_COLLECTION, String(eventId)));
+  return true;
 }
 
 /** 여러 메시지·답장 문서를 한 번에 삭제(QA 정리 · 관리자). */
