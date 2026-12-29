@@ -17,6 +17,7 @@ import { timeKst, dayKst, msOf } from '../lib/ui.js';
 import OnboardingCard from './OnboardingCard.jsx';
 import OfficialAnnouncementCard from './OfficialAnnouncementCard.jsx';
 import InstallButton from './InstallButton.jsx';
+import VoicePairApp from './VoicePairApp.jsx';
 
 export const STUDENT_TUTORIAL_KEY = 'kct.tutorial.student.v1';
 
@@ -257,6 +258,8 @@ function TeacherBubble({ m, t, lang, replies, speakingId, onSpeak, onConfirm, co
 
 /* ─────────────── 학생 채팅방 ─────────────── */
 export default function StudentApp({ user, t, lang, onLangChange, onLogout }) {
+  // 학생 화면 탭 — 💬 선생님 메시지(기본, 기존 그대로) ↔ 🎙️ 3분 보이스 짝꿍(독립 탭 · 기존 흐름 안 건드림)
+  const [tab, setTab] = useState(() => (typeof window !== 'undefined' && /(^|[#&?/])voice/.test(window.location.hash || '') ? 'voice' : 'chat'));
   const [messages, setMessages] = useState([]);
   const [replies, setReplies] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -497,6 +500,34 @@ export default function StudentApp({ user, t, lang, onLangChange, onLogout }) {
         </div>
       </header>
 
+      <nav className="student-tabbar" data-testid="student-tabbar" role="tablist" aria-label={t('app.name')}>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={tab === 'chat'}
+          data-testid="tab-chat"
+          className={`student-tab ${tab === 'chat' ? 'is-on' : ''}`}
+          onClick={() => setTab('chat')}
+        >
+          💬 {t('app.chatTitle')}
+          {unreadCount > 0 ? <span className="tab-count">{unreadCount}</span> : null}
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={tab === 'voice'}
+          data-testid="tab-voice"
+          className={`student-tab ${tab === 'voice' ? 'is-on' : ''}`}
+          onClick={() => setTab('voice')}
+        >
+          🎙️ {t('app.voiceTab')}
+        </button>
+      </nav>
+
+      {tab === 'voice' ? (
+        <VoicePairApp user={user} t={t} lang={lang} />
+      ) : (
+      <>
       <main className="chat-scroll" data-testid="teacher-messages-page">
         <div className="chat-column">
           {/* 📢 전체 학생 상단 고정 — 2027 시작 가이드 공식 공지 (90초 영상 · 한/영) */}
@@ -608,6 +639,8 @@ export default function StudentApp({ user, t, lang, onLangChange, onLogout }) {
           {sendErr ? <p className="form-error tiny" data-testid="reply-error">{t('msg.sendFail')}</p> : null}
         </div>
       </footer>
+      </>
+      )}
 
       {toast ? <div className="toast" role="status" data-testid="messenger-toast">{toast}</div> : null}
     </div>
