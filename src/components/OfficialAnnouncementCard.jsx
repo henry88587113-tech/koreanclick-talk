@@ -35,6 +35,17 @@ export default function OfficialAnnouncementCard({ lang }) {
       <h2 data-testid="official-title" className="official-title">{primary.title}</h2>
       <p className="official-sub">{primary.sub}</p>
 
+      <a
+        data-testid="official-video-btn"
+        href={KCT_OFFICIAL_VIDEO_URL}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="official-video-btn"
+      >
+        {primary.videoBtn}
+      </a>
+      <p className="official-video-hint">{primary.videoHint}</p>
+
       <ol className="official-items">
         {primary.items.map((it, i) => (
           <li key={it.title} data-testid={`official-item-${i + 1}`} className="official-item">
@@ -46,17 +57,6 @@ export default function OfficialAnnouncementCard({ lang }) {
           </li>
         ))}
       </ol>
-
-      <a
-        data-testid="official-video-btn"
-        href={KCT_OFFICIAL_VIDEO_URL}
-        target="_blank"
-        rel="noopener noreferrer"
-        className="official-video-btn"
-      >
-        {primary.videoBtn}
-      </a>
-      <p className="official-video-hint">{primary.videoHint}</p>
 
       <div className="official-foot">
         <a
