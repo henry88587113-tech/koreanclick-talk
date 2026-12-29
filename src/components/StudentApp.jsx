@@ -15,6 +15,7 @@ import { startSpeechSession, micHintKey } from '../lib/speech.js';
 import { languageOptions } from '../lib/i18n.js';
 import { timeKst, dayKst, msOf } from '../lib/ui.js';
 import OnboardingCard from './OnboardingCard.jsx';
+import OfficialAnnouncementCard from './OfficialAnnouncementCard.jsx';
 import InstallButton from './InstallButton.jsx';
 
 export const STUDENT_TUTORIAL_KEY = 'kct.tutorial.student.v1';
@@ -498,6 +499,8 @@ export default function StudentApp({ user, t, lang, onLangChange, onLogout }) {
 
       <main className="chat-scroll" data-testid="teacher-messages-page">
         <div className="chat-column">
+          {/* 📢 전체 학생 상단 고정 — 2027 시작 가이드 공식 공지 (90초 영상 · 한/영) */}
+          <OfficialAnnouncementCard lang={lang} />
           {showTutorial ? (
             <OnboardingCard
               title={t('msg.tutorialTitle')}

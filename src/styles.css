@@ -554,3 +554,34 @@ img { max-width: 100%; }
 .guard-quiet { background: #1e1b4b; color: #e0e7ff; }
 .guard-blocked { background: #fef2f2; color: #991b1b; border: 1px solid #fecaca; }
 .draft-foot { flex-wrap: wrap; }
+
+/* ───────────── 📢 2027 시작 가이드 공식 공지 카드 (학생 채팅 맨 위 고정) ───────────── */
+.official-card {
+  background: linear-gradient(135deg, #4f46e5 0%, #7c3aed 55%, #c026d3 100%);
+  color: #fff; border-radius: 22px; padding: 16px 14px;
+  box-shadow: 0 12px 30px rgba(79, 70, 229, .28);
+  border: 2px solid #c7d2fe;
+  display: flex; flex-direction: column; gap: 4px;
+}
+.official-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; justify-content: space-between; }
+.official-date { font-size: 11px; font-weight: 800; color: rgba(255, 255, 255, .8); }
+.official-title { margin: 4px 0 0; font-size: 19px; line-height: 1.25; font-weight: 800; letter-spacing: -0.01em; word-break: keep-all; }
+.official-sub { margin: 0; font-size: 13.5px; font-weight: 600; color: #e0e7ff; line-height: 1.45; word-break: keep-all; }
+.official-items { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.official-item { display: flex; gap: 8px; align-items: flex-start; background: rgba(255, 255, 255, .16); border: 1px solid rgba(255, 255, 255, .22); border-radius: 14px; padding: 8px 10px; }
+.official-item-emoji { font-size: 18px; line-height: 1.2; }
+.official-item-text { min-width: 0; }
+.official-item-title { font-size: 14px; font-weight: 800; line-height: 1.3; }
+.official-item-desc { margin-top: 2px; font-size: 12px; font-weight: 600; color: #e0e7ff; line-height: 1.45; word-break: keep-all; }
+.official-video-btn { display: flex; align-items: center; justify-content: center; min-height: 56px; margin-top: 10px; border-radius: 16px; background: #fff; color: #4338ca; font-size: 17px; font-weight: 800; text-decoration: none; box-shadow: 0 6px 16px rgba(2, 6, 23, .18); text-align: center; padding: 8px 12px; }
+.official-video-btn:hover { background: #fef3c7; }
+.official-video-hint { margin: 4px 0 0; text-align: center; font-size: 11.5px; font-weight: 700; color: #e0e7ff; }
+.official-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; margin-top: 4px; }
+.official-start-link { color: #fff; font-size: 13px; font-weight: 800; text-decoration: underline; text-underline-offset: 2px; min-height: 40px; display: inline-flex; align-items: center; }
+.official-other-toggle { min-height: 40px; padding: 0 12px; border-radius: 999px; border: 1px solid rgba(255, 255, 255, .4); background: rgba(255, 255, 255, .18); color: #fff; font-size: 12.5px; font-weight: 800; }
+.official-other { margin-top: 6px; border-radius: 14px; background: rgba(2, 6, 23, .28); border: 1px solid rgba(255, 255, 255, .22); padding: 10px; }
+.official-other-title { margin: 0; font-size: 13.5px; font-weight: 800; }
+.official-other-sub { margin: 2px 0 0; font-size: 11.5px; font-weight: 600; color: #e0e7ff; }
+.official-other-items { list-style: none; margin: 6px 0 0; padding: 0; display: flex; flex-direction: column; gap: 4px; font-size: 11.5px; line-height: 1.4; color: #e0e7ff; word-break: keep-all; }
+.official-other-item-title { font-weight: 800; color: #fff; }
+.official-other-video { display: inline-flex; align-items: center; min-height: 40px; margin-top: 4px; color: #fff; font-size: 12.5px; font-weight: 800; text-decoration: underline; }

@@ -3,8 +3,11 @@
    v1.0.1 (2026-12-28): 선생님 화면 — 2027 정식 모수 분리(정식 대상·완료·진행중·숙제 미제출·3일 미접속) · 필터 칩 ·
      학생 카드 배지+빠른 액션(독려 톡·케어 톡·웹진 링크) · 경고/영구제적 패널티 관리(kct_penalties) ·
      알림 가드(1일 2건 상한 · 22:00~08:30 KST 보류 · dedup_key 중복 방지)
+   v1.0.2 (2026-12-29): 학생 화면 맨 위 「📢 2027 시작 가이드」 공식 공지 카드 — 90초 안내 영상 1탭 버튼(GitHub Pages 공개 호스팅 · 비로그인 200) ·
+     4줄 요약(① KoreanClick Talk · ② Level Test 30 Qs · ③ 3×/week 60-min Class + Day 1/2/3 Game Clip(My Page Step 5) · ④ KO·EN Speak 5 min EVERY DAY!) ·
+     한국어 ↔ English 병기(다른 언어는 English) · 정적 코드(₩0 · Firestore 쓰기 0)
    · ₩0: 유료 API 없음 · 실시간 구독(onSnapshot) 없음 · 음성/영상 파일 저장 없음 */
-const VERSION = 'kct-v1.0.1';
+const VERSION = 'kct-v1.0.2';
 const CORE = [
   './',
   './index.html',
