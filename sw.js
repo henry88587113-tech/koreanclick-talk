@@ -6,8 +6,10 @@
    v1.0.2 (2026-12-29): 학생 화면 맨 위 「📢 2027 시작 가이드」 공식 공지 카드 — 90초 안내 영상 1탭 버튼(GitHub Pages 공개 호스팅 · 비로그인 200) ·
      4줄 요약(① KoreanClick Talk · ② Level Test 30 Qs · ③ 3×/week 60-min Class + Day 1/2/3 Game Clip(My Page Step 5) · ④ KO·EN Speak 5 min EVERY DAY!) ·
      한국어 ↔ English 병기(다른 언어는 English) · 정적 코드(₩0 · Firestore 쓰기 0)
+   v1.0.3 (2026-12-30): 학생 화면에 🎙️ 「3분 보이스 짝꿍」 독립 탭 — 같은 레벨끼리 3분 음성 대화(무료 WebRTC STUN · 카메라·전화번호 0% · 녹음 0) ·
+     20:00 / 22:00 타임 로비 · 오늘의 대화 카드 3장 · 3분 자동 종료 + [연장할까요?] + [신고·차단] · 상대 미접속 시 AI 선생님 연습(무료 TTS) · 종료 후 별점 1탭 → 맞춤 취업센터 카드
    · ₩0: 유료 API 없음 · 실시간 구독(onSnapshot) 없음 · 음성/영상 파일 저장 없음 */
-const VERSION = 'kct-v1.0.2';
+const VERSION = 'kct-v1.0.3';
 const CORE = [
   './',
   './index.html',
