@@ -30,6 +30,17 @@
   - 패널티 관리: `[⚠️ 경고 +1]` 사유·날짜 기록(Firestore `kct_penalties`, 되돌리기 가능) · 영구제적은 **확인 모달에서 성헌님이 직접 눌러야만** 확정(자동 제적 없음)
   - 알림 가드(기획서 3.3): 같은 학생 1일 최대 2건 · `22:00~08:30 KST` 야간 방해금지 안내/보류(보류함 → 08:30 이후 [지금 발송]) · `dedup_key` 중복 방지
 
+### 🎙️ 3분 보이스 짝꿍 — 학생↔학생 3분 음성 대화 + 취업센터 (1단계 MVP · 2026-12-30 · SW `kct-v1.0.3`)
+- 학생 화면 상단 탭 **`💬 선생님` ↔ `🎙️ 보이스 짝꿍`** — 기존 선생님 메시지·공지·입력 바 흐름은 그대로(기본 탭 = 선생님).
+- **얼굴·전화번호 0%**: `getUserMedia({ audio, video:false })` 만 — 카메라 기능 없음. 무료 STUN WebRTC(`stun.l.google.com` / `stun1`)만 사용, TURN·유료 통화 API 없음. 녹음(`MediaRecorder`) 없음.
+- **매칭 규칙**: 같은 목표 언어(한국어) + 같은 레벨(`초급↔초급`, `중급↔중급`) · 하루 2타임(`20:00` / `22:00` KST, 타임 10분 전~20분 후 진행 창) · 로비 대기 8초 안에 상대가 없으면 **AI 선생님 연습 모드(무료 브라우저 TTS)** 로 자동 전환.
+- **오늘의 3분 대화 카드 3장**: ① 인사 → ② 오늘 단어 → ③ 짧은 질문 (8세트 날짜 순환 · 1분마다 자동으로 다음 카드 · 한국어 + English).
+- **안전 장치**: 3분(180초) 카운트다운 자동 종료 · 큰 **`[➕ 3분 더 연장할까요?]`**(둘 다 누르면만 +3분) · **`[🚨 신고·차단]`** 4가지 사유 → `kct_voice_reports` 기록 + 이 기기 차단 목록(`localStorage`)으로 다시 만나지 않음 · 첫 진입 3단계 안내 카드(초1·70대 눈높이).
+- **취업센터 동선**: 홈·대기 화면에 `💼 맞춤 취업센터` 링크, 종료 후 **별점 1탭 → 맞춤 취업센터 카드** → `https://malmoonclick.com/#/career-center` (초급/중급별 문구).
+- **시그널링(Firestore 무료 Spark · 기존 규칙 변경 0 · onSnapshot 없음)**: `kct_voice_lobby/{uid}`(대기) · `kct_voice_signals/{room}__a|b`(host offer / guest answer · 연장 횟수 · 종료 · 별점, 매칭마다 무작위 nonce) · `kct_voice_reports/{auto}`(신고). 저장하는 것에 이름·이메일·전화·사진 없음(익명 동물 이름만 표시).
+- 코드: `src/components/VoicePairApp.jsx` · `src/lib/voicePairCore.js`(순수 로직) · `voicePairService.js`(Firestore) · `voicePairMedia.js`(WebRTC/TTS) · `voicePairTranslations.js`(ko/en) · `tests/voicePair.test.js`
+- ⚠️ 한계: 유료 TURN 미사용이라 대칭 NAT·방화벽 망에서는 미디어가 붙지 않을 수 있음(그 경우 자동으로 AI 연습 모드로 전환). 실제 서로 다른 망(LTE/Wi-Fi) 폰 2대에서의 통화는 실기기 확인 필요.
+
 ## 비용 ₩0 · 안전
 - 번역: 기존 무료 `younggo-voice-api /api/tutor` (`tier: 'free'`) + 템플릿 정적 번역 폴백. 실패하면 원문 그대로(`translation_ok:false`). 유료 API 호출 없음.
 - 음성 입력: 브라우저 `SpeechRecognition`(무료) — 텍스트만 입력칸에 채움, 자동 발송 없음, 음성·영상 파일 저장 없음.
@@ -44,7 +55,7 @@
 ```bash
 npm install
 npm run dev        # 로컬 개발
-npm test           # 단위 테스트 24개 (파서·리포트·i18n·PWA 계약)
+npm test           # 단위 테스트 82개 (파서·리포트·i18n·PWA 계약 + 3분 보이스 짝꿍)
 npm run build      # dist/ 빌드 (상대 경로 base './')
 ```
 
