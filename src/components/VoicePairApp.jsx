@@ -333,8 +333,10 @@ export default function VoicePairApp({ user, t, lang }) {
         }
         if (Number(other.ended_ts) > 0 || other.status === 'ended' || other.status === 'blocked') {
           const wasBlocked = other.status === 'blocked';
-          showToast(vpText(langRef.current, wasBlocked ? 'reported' : 'partnerLeft'));
-          finishRef.current?.(wasBlocked ? 'partner_blocked' : 'partner_left');
+          // 둘 다 3분이 끝나 같은 순간에 끝난 것이면 '짝꿍이 먼저 나갔어요'가 아니라 '3분 끝!'으로
+          const nearEnd = deadlineRef.current - Date.now() <= 1500;
+          if (!nearEnd) showToast(vpText(langRef.current, wasBlocked ? 'reported' : 'partnerLeft'));
+          finishRef.current?.(wasBlocked ? 'partner_blocked' : (nearEnd ? 'timeup' : 'partner_left'));
           return;
         }
       }
