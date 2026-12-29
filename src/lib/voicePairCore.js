@@ -140,7 +140,7 @@ function byJoinOrder(a, b) {
  *  · 없으면 → 내가 host(먼저 기다림)
  *  · 차단한 학생은 후보에서 제외.
  */
-export function decidePartnerRole(entries, me, blockedUids = [], now = Date.now()) {
+export function decidePartnerRole(entries, me, blockedUids = [], now = Date.now(), nonce = '') {
   const blocked = new Set((blockedUids || []).map(String));
   const mine = {
     uid: String(me?.uid || ''),
@@ -156,9 +156,15 @@ export function decidePartnerRole(entries, me, blockedUids = [], now = Date.now(
     .sort(byJoinOrder);
   const earlier = pool.find((e) => e.joined_ts < mine.joined_ts || (e.joined_ts === mine.joined_ts && String(e.uid) < mine.uid));
   if (earlier) {
-    return { role: 'guest', host: earlier, roomId: roomIdFor(mine.uid, earlier.uid, mine.slot_key || earlier.slot_key || 'room') };
+    const base = roomIdFor(mine.uid, earlier.uid, mine.slot_key || earlier.slot_key || 'room');
+    return { role: 'guest', host: earlier, roomId: nonce ? `${base}__${nonce}` : base };
   }
   return { role: 'host', host: null, roomId: '' };
+}
+
+/** 매칭 1회마다 새 방 id 를 만들기 위한 짧은 무작위 꼬리 — 같은 짝이 다시 만나도 지난 통화의 offer/answer 를 읽지 않게 */
+export function makeRoomNonce() {
+  return Math.random().toString(36).slice(2, 8).padEnd(6, '0');
 }
 
 /** 내가 host 로 기다리는 중 — 나에게 'joining' 한 guest 찾기 (가장 먼저 온 1명) */

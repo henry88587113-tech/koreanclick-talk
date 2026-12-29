@@ -21,6 +21,7 @@ import {
   lobbyKey,
   signalDocId,
   decidePartnerRole,
+  makeRoomNonce,
   findJoinerForHost,
   hostStillWaiting,
   buddyFor,
@@ -122,6 +123,7 @@ export default function VoicePairApp({ user, t, lang }) {
   const toastTimerRef = useRef(null);
   const blockedRef = useRef(parseBlocked(readLS(VOICE_LS_BLOCKED)));
   const tokenRef = useRef(null);
+  const lobbyPresentRef = useRef(false);
   const sessionRef = useRef(null);
   const deadlineRef = useRef(0);
   const callStartRef = useRef(0);
@@ -146,6 +148,13 @@ export default function VoicePairApp({ user, t, lang }) {
     if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
     toastTimerRef.current = setTimeout(() => setToast(''), 3400);
   }, []);
+
+  /** 로비 문서는 내가 만든 뒤 한 번만 지운다 — 이미 지운 문서를 또 지우면 403 이 콘솔에 찍힌다 */
+  const leaveLobbyOnce = useCallback(async () => {
+    if (!lobbyPresentRef.current) return false;
+    lobbyPresentRef.current = false;
+    return leaveLobby(uid);
+  }, [uid]);
 
   const applyExtendUi = useCallback((v) => {
     extendUiRef.current = v;
@@ -207,7 +216,7 @@ export default function VoicePairApp({ user, t, lang }) {
       cleanupPeerToken(tokenRef.current);
       tokenRef.current = null;
     }
-    leaveLobby(uid);
+    leaveLobbyOnce();
     try { if (audioRef.current) audioRef.current.srcObject = null; } catch { /* noop */ }
     remoteStreamRef.current = null;
     cancelSpeech();
@@ -232,7 +241,7 @@ export default function VoicePairApp({ user, t, lang }) {
     });
     sessionRef.current = null;
     setTimeout(() => { endingRef.current = false; }, 400);
-  }, [uid, level]);
+  }, [uid, level, leaveLobbyOnce]);
   finishRef.current = finishCall;
 
   /* ─────────────── AI 선생님 연습 모드 (무료 TTS · ₩0) ─────────────── */
@@ -271,13 +280,13 @@ export default function VoicePairApp({ user, t, lang }) {
   const failConnecting = useCallback((token, kind, mySig) => {
     killToken(token);
     cleanupPeerToken(token);
-    leaveLobby(uid);
+    leaveLobbyOnce();
     if (mySig) updateSignal(mySig, { status: 'canceled' }).catch(() => {});
     try { if (audioRef.current) audioRef.current.srcObject = null; } catch { /* noop */ }
     remoteStreamRef.current = null;
     if (tokenRef.current === token) tokenRef.current = null;
     enterAiRef.current?.(kind === 'mic' ? 'mic' : 'fallback');
-  }, [uid]);
+  }, [leaveLobbyOnce]);
 
   /* ─────────────── 연결 성공 → 3분 카운트다운 시작 ─────────────── */
   const goConnected = useCallback((token, { roomId, mySig, otherSig, partnerUid }) => {
@@ -299,7 +308,6 @@ export default function VoicePairApp({ user, t, lang }) {
     mutedRef.current = false;
     setBuddy(buddyFor(roomId));
     setPhase('call');
-    leaveLobby(uid);
 
     // 짝꿍 신호 감시 — 연장(둘 다 누르면 +3분) · 짝꿍이 먼저 나감/차단
     (async () => {
@@ -331,7 +339,7 @@ export default function VoicePairApp({ user, t, lang }) {
         }
       }
     })();
-  }, [uid, showToast, applyCard, applyExtendUi]);
+  }, [showToast, applyCard, applyExtendUi]);
 
   /* ─────────────── guest: offer 기다림 → answer ─────────────── */
   const runGuest = useCallback(async (token, host, roomId, sk) => {
@@ -467,13 +475,14 @@ export default function VoicePairApp({ user, t, lang }) {
     setWaitSec(0);
     try {
       await joinLobby({ uid, level: lv, slot, slotKey: sk, joinedTs, lang: langRef.current });
+      lobbyPresentRef.current = true;
     } catch {
       if (!token.alive) return;
       showToast(vpText(langRef.current, 'offlineErr'));
       setPhase('home');
       return;
     }
-    if (!token.alive) { leaveLobby(uid); return; }
+    if (!token.alive) { leaveLobbyOnce(); return; }
     const t0 = Date.now();
     while (token.alive) {
       // eslint-disable-next-line no-await-in-loop
@@ -482,7 +491,7 @@ export default function VoicePairApp({ user, t, lang }) {
       setWaitSec(Math.floor(waited / 1000));
       if (waited >= VOICE_WAIT_TIMEOUT_MS) {
         // eslint-disable-next-line no-await-in-loop
-        await leaveLobby(uid);
+        await leaveLobbyOnce();
         killToken(token);
         if (tokenRef.current === token) tokenRef.current = null;
         enterAiRef.current?.('timeout');
@@ -495,7 +504,7 @@ export default function VoicePairApp({ user, t, lang }) {
       } catch { continue; }
       if (!token.alive) return;
       const me = { uid, joined_ts: joinedTs, slot_key: sk };
-      const dec = decidePartnerRole(entries, me, blockedRef.current, Date.now());
+      const dec = decidePartnerRole(entries, me, blockedRef.current, Date.now(), makeRoomNonce());
       if (dec.role === 'guest' && dec.host) {
         try {
           // eslint-disable-next-line no-await-in-loop
@@ -518,15 +527,15 @@ export default function VoicePairApp({ user, t, lang }) {
         return;
       }
     }
-  }, [level, slot, uid, showToast, applyCard, runGuest, runHost]);
+  }, [level, slot, uid, showToast, applyCard, runGuest, runHost, leaveLobbyOnce]);
 
   const cancelSearch = useCallback(() => {
     const token = tokenRef.current;
     if (token) { killToken(token); cleanupPeerToken(token); tokenRef.current = null; }
-    leaveLobby(uid);
+    leaveLobbyOnce();
     setPhase('home');
     setNow(Date.now());
-  }, [uid]);
+  }, [leaveLobbyOnce]);
 
   /* ─────────────── 카운트다운 티커 (call · ai) ─────────────── */
   useEffect(() => {
@@ -585,7 +594,7 @@ export default function VoicePairApp({ user, t, lang }) {
         }
       }
       if (tokenRef.current) { killToken(tokenRef.current); cleanupPeerToken(tokenRef.current); }
-      leaveLobby(uid);
+      if (lobbyPresentRef.current) { lobbyPresentRef.current = false; leaveLobby(uid); }
       cancelSpeech();
       try { aiSpeechRef.current?.abort?.(); } catch { /* noop */ }
       if (toastTimerRef.current) clearTimeout(toastTimerRef.current);

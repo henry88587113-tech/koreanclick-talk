@@ -126,6 +126,23 @@ describe('🎙️ 매칭 규칙 — 같은 목표 언어 + 같은 레벨 · 하�
     expect(tie2.role).toBe('host');
   });
 
+  it('같은 짝이 다시 만나도 방 id 에 새 꼬리(무작위) — 지난 통화 offer/answer 재사용 방지', async () => {
+    const core = await import('../src/lib/voicePairCore.js');
+    const n1 = core.makeRoomNonce();
+    const n2 = core.makeRoomNonce();
+    expect(n1.length).toBe(6);
+    expect(n1).not.toBe(n2);
+    const sk = lobbyKey('20:00', 'beginner', T_2005);
+    const now = T_2005 + 1000;
+    const me = { uid: 'me', joined_ts: now, slot_key: sk };
+    const earlier = { uid: 'senior', slot_key: sk, status: 'waiting', joined_ts: now - 2000 };
+    const d1 = decidePartnerRole([earlier], me, [], now, n1);
+    const d2 = decidePartnerRole([earlier], me, [], now, n2);
+    expect(d1.roomId).toContain(`__${n1}`);
+    expect(d1.roomId).not.toBe(d2.roomId);
+    expect(d1.roomId).toBe(roomIdFor('me', 'senior', sk) + `__${n1}`);
+  });
+
   it('다른 레벨·다른 타임·오래된 대기·이미 짝이 있는 학생은 매칭하지 않는다', () => {
     const sk = lobbyKey('20:00', 'beginner', T_2005);
     const now = T_2005 + 1000;
