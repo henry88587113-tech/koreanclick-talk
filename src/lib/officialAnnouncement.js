@@ -45,7 +45,7 @@ export const OFFICIAL_ANNOUNCEMENT = {
     videoBtn: '🎬 90초 안내 영상 보기',
     videoHint: '새 창에서 열려요 · 로그인 없이 바로 볼 수 있어요',
     startLink: 'Day 1 시작하기 → malmoonclick.com',
-    otherToggle: '🇺🇸 See in English',
+    otherToggle: 'See in English',
     otherClose: '접기',
   },
   en: {
@@ -78,7 +78,7 @@ export const OFFICIAL_ANNOUNCEMENT = {
     videoBtn: '🎬 Watch the 90-sec Guide Video',
     videoHint: 'Opens in a new tab · no login needed',
     startLink: 'Start Day 1 → malmoonclick.com',
-    otherToggle: '🇰🇷 한국어로 보기',
+    otherToggle: '한국어로 보기',
     otherClose: 'Close',
   },
 };
