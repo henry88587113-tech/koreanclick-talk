@@ -18,6 +18,10 @@ export const OFFICIAL_ANNOUNCEMENT = {
   ko: {
     badge: '📢 공식 공지 · 코리언클릭 2027',
     dateLabel: '2026-12-29',
+    // 접힌 1줄 배너(v1.0.4) — 기본 상태. [열기 ▼]를 누르면 아래 전체 카드가 펼쳐진다.
+    bannerTitle: '📢 2027 시작 가이드 (90초 영상)',
+    openBtn: '열기 ▼',
+    closeBtn: '접기 ▲',
     title: '코리언클릭 2027 — 시작 가이드 (90초 영상)',
     sub: '처음이세요? 🎬 90초 영상부터 보고, 아래 4가지만 따라오세요!',
     items: [
@@ -51,6 +55,9 @@ export const OFFICIAL_ANNOUNCEMENT = {
   en: {
     badge: '📢 Official Notice · KoreanClick 2027',
     dateLabel: '2026-12-29',
+    bannerTitle: '📢 2027 Start Guide (90-sec video)',
+    openBtn: 'Open ▼',
+    closeBtn: 'Close ▲',
     title: 'KoreanClick 2027 — Start Guide (90-sec video)',
     sub: 'New here? 🎬 Watch the 90-second video first, then follow these 4 steps!',
     items: [

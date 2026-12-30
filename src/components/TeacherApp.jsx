@@ -27,6 +27,7 @@ import {
   isQuietHours,
   checkNotifyGuard,
   GUARD_REASON_LABEL,
+  applyDirectRepliesToSummaries,
 } from '../lib/teacherCore.js';
 import {
   loadMessengerAdminBundle,
@@ -238,7 +239,12 @@ export default function TeacherApp({ user, t, onLogout }) {
   const roster = bundle.roster;
   const rosterByUid = useMemo(() => new Map((roster || []).map((s) => [s.uid, s])), [roster]);
   const groups = useMemo(() => groupBatches(feed.messages, feed.replies), [feed.messages, feed.replies]);
-  const summaries = useMemo(() => buildChatSummaries(roster, feed.messages, feed.replies), [roster, feed.messages, feed.replies]);
+  const summaries = useMemo(() => {
+    const map = buildChatSummaries(roster, feed.messages, feed.replies);
+    // 🆕 v1.0.4 — 선생님 메시지가 없어도 학생이 먼저 보낸 메시지(direct 스레드)를 인박스에 표시(답장 대기 포함)
+    applyDirectRepliesToSummaries(map, feed.replies, feed.messages.map((m) => m.id));
+    return map;
+  }, [roster, feed.messages, feed.replies]);
 
   // 🎓 2027 정식 학생 분류 + 실제 학습 기록 상태 — 상단 집계·배지·필터가 모두 이 한 계산을 공유한다.
   const approvalsByUid = useMemo(() => approvalMap((bundle.sources || {}).approvals || []), [bundle.sources]);

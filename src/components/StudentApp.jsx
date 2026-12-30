@@ -8,9 +8,10 @@ import {
   speechLocaleForLang,
   formatKstDateTime,
   formatDueLabel,
+  directThreadReplies,
 } from '../lib/messengerCore.js';
 import { gameNameForLang } from '../lib/gameNames.js';
-import { loadMyMessenger, markMessageConfirmed, sendStudentReply } from '../lib/messengerService.js';
+import { loadMyMessenger, markMessageConfirmed, sendStudentReply, sendStudentDirectMessage } from '../lib/messengerService.js';
 import { startSpeechSession, micHintKey } from '../lib/speech.js';
 import { languageOptions } from '../lib/i18n.js';
 import { timeKst, dayKst, msOf } from '../lib/ui.js';
@@ -350,6 +351,9 @@ export default function StudentApp({ user, t, lang, onLangChange, onLogout }) {
 
   const studentLang = normalizeLangCode(targetMessage?.student_lang) || normalizeLangCode(lang) || 'en';
 
+  // 🆕 v1.0.4 — 선생님 메시지(student_messages)가 없어도 학생이 먼저 보낸 1:1 대화(direct 스레드)
+  const directReplies = useMemo(() => directThreadReplies(replies, user?.uid), [replies, user?.uid]);
+
   const onSpeak = useCallback((m, text, metrics) => {
     if (speakingId) {
       try { window.speechSynthesis.cancel(); } catch { /* noop */ }
@@ -409,12 +413,23 @@ export default function StudentApp({ user, t, lang, onLangChange, onLogout }) {
 
   const onSend = useCallback(async () => {
     const text = replyText.trim();
-    if (!text || sending || !targetMessage) return;
+    if (!text || sending) return;
     setSending(true);
     setSendErr(false);
     setSentNote(false);
     try {
-      const res = await sendStudentReply({ message: targetMessage, textOriginal: text, lang: studentLang });
+      // 선생님 메시지가 있으면 그 메시지의 답장으로(기존 그대로), 없으면 학생이 먼저 보내는 direct 스레드로 저장
+      const res = targetMessage
+        ? await sendStudentReply({ message: targetMessage, textOriginal: text, lang: studentLang })
+        : await sendStudentDirectMessage({
+          student: {
+            uid: user?.uid,
+            name: user?.display_name || user?.full_name || '',
+            email: user?.email || '',
+          },
+          textOriginal: text,
+          lang: studentLang,
+        });
       if (!res.ok) throw new Error(res.reason || 'send_failed');
       setReplyText('');
       setReplyTargetId('');
@@ -426,7 +441,7 @@ export default function StudentApp({ user, t, lang, onLangChange, onLogout }) {
     } finally {
       setSending(false);
     }
-  }, [replyText, sending, targetMessage, studentLang, refetch, showToast, t]);
+  }, [replyText, sending, targetMessage, studentLang, user, refetch, showToast, t]);
 
   const isConfirmed = (m) => !!m.confirmed || !!localConfirmed[m.id];
 
@@ -563,6 +578,7 @@ export default function StudentApp({ user, t, lang, onLangChange, onLogout }) {
               <p className="welcome-title">{t('app.roomWelcomeTitle')}</p>
               <p className="welcome-desc">{t('app.roomWelcomeDesc')}</p>
               <p className="welcome-hint">{t('msg.emptyHint')}</p>
+              <p className="welcome-cta" data-testid="first-message-hint">{t('app.firstMessageHint')}</p>
             </div>
           ) : null}
 
@@ -577,13 +593,55 @@ export default function StudentApp({ user, t, lang, onLangChange, onLogout }) {
             {timeline}
           </section>
 
+          {/* 🆕 v1.0.4 — 학생이 먼저 보낸 1:1 대화(direct 스레드) + 선생님 답장 */}
+          {directReplies.length ? (
+            <section className="direct-thread" data-testid="student-direct-thread">
+              <div className="day-sep"><span>{dayKst(directReplies[0].created_at || directReplies[0].created_ts) || ''}</span></div>
+              {directReplies.map((r) => {
+                const rid = r.id || r._id;
+                if (r.from_role === 'teacher') {
+                  const tr = pickTranslation(r, 'translated') || r.text_ko || '';
+                  return (
+                    <div key={rid} className="msg-row msg-left" data-testid={`direct-teacher-${rid}`}>
+                      <div className="msg-avatar" aria-hidden="true">👩‍🏫</div>
+                      <div className="msg-col">
+                        <div className="bubble bubble-teacher bubble-reply">
+                          <div className="reply-label">{t('msg.teacherReply')}</div>
+                          <p data-testid={`direct-teacher-text-${rid}`} className="bubble-text">{tr}</p>
+                          {r.text_ko ? (
+                            <details className="orig-details">
+                              <summary>{t('msg.original')}</summary>
+                              <p className="original-box original-ko tiny">{r.text_ko}</p>
+                            </details>
+                          ) : null}
+                          {r.translation_ok === false ? <p className="warn-note">{t('msg.translationFail')}</p> : null}
+                        </div>
+                        <div className="msg-meta"><span className="msg-time">{timeKst(r.created_at || r.created_ts)}</span></div>
+                      </div>
+                    </div>
+                  );
+                }
+                return (
+                  <div key={rid} className="reply-row reply-right" data-testid={`direct-student-${rid}`}>
+                    <span className="msg-time">{timeKst(r.created_at || r.created_ts)}</span>
+                    <div className="bubble bubble-me bubble-reply">
+                      <div className="reply-label">{t('app.myMessage')}</div>
+                      <p className="bubble-text bubble-text-sm">{r.text_original || pickTranslation(r, 'translated') || r.text_ko || ''}</p>
+                      {r.translation_ok === false ? <p className="warn-note">{t('msg.translationFail')}</p> : null}
+                    </div>
+                  </div>
+                );
+              })}
+            </section>
+          ) : null}
+
           {loadedAt ? (
             <div className="loaded-note">{formatKstDateTime(loadedAt)}</div>
           ) : null}
         </div>
       </main>
 
-      {/* 하단 입력 바 — 카톡처럼: 입력칸 + 🎤 + 보내기 */}
+      {/* 하단 입력 바 — 카톡처럼: 입력칸 + 🎤 + 보내기 (v1.0.4: 선생님 메시지가 없어도 항상 열려 있음!) */}
       <footer className="composer-bar" data-testid="composer-bar">
         <div className="composer-inner">
           {targetMessage ? (
@@ -604,15 +662,13 @@ export default function StudentApp({ user, t, lang, onLangChange, onLogout }) {
               onKeyDown={(e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); onSend(); } }}
               rows={1}
               maxLength={600}
-              disabled={!targetMessage}
-              placeholder={targetMessage ? t('app.msgInputPlaceholder') : t('msg.empty')}
+              placeholder={targetMessage ? t('app.msgInputPlaceholder') : t('app.firstMessagePlaceholder')}
               aria-label={t('msg.replyTitle')}
               className="composer-input"
             />
             <button
               type="button"
               onClick={toggleMic}
-              disabled={!targetMessage}
               data-testid={targetMessage ? `reply-mic-${targetMessage.id}` : 'reply-mic-empty'}
               aria-label={t('msg.mic')}
               title={t('msg.mic')}
@@ -623,7 +679,7 @@ export default function StudentApp({ user, t, lang, onLangChange, onLogout }) {
             <button
               type="button"
               onClick={onSend}
-              disabled={sending || !replyText.trim() || !targetMessage}
+              disabled={sending || !replyText.trim()}
               data-testid={targetMessage ? `reply-send-${targetMessage.id}` : 'reply-send-empty'}
               className="send-btn"
               aria-label={t('msg.send')}

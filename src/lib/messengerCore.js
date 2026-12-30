@@ -1073,3 +1073,41 @@ export function pickTranslation(doc, field = 'translated') {
   if (typeof tr === 'object') return tr[lang] || tr.en || tr.text || '';
   return '';
 }
+
+/* ───────────── 학생이 먼저 보내는 1:1 대화(direct 스레드) — v1.0.4 ─────────────
+ * 선생님이 아직 메시지(student_messages)를 보내지 않은 신규 학생도 먼저 말을 걸 수 있게 한다.
+ * 새 컬렉션·새 문서 종류를 만들지 않고, 기존 student_message_replies 에
+ * message_id = directThreadId(uid) (예: direct_<uid>) 인 학생 메시지로 저장한다.
+ *   · 선생님 답장도 같은 message_id 로 답장 → 두 화면(학생·선생님)에서 같은 실처럼 이어진다.
+ *   · student_messages 는 선생님이 보낸 메시지 전용 그대로 유지(기존 공지·리포트·확인 흐름 무손상 · 규칙 변경 0).
+ */
+export const DIRECT_THREAD_PREFIX = 'direct_';
+
+export function directThreadId(uid) {
+  return `${DIRECT_THREAD_PREFIX}${String(uid || '')}`;
+}
+
+/** 이 답장이 '학생이 먼저 보낸 대화' 스레드에 속하는지 */
+export function isDirectThreadReply(reply) {
+  if (!reply) return false;
+  const mid = String(reply.message_id || '');
+  return mid.startsWith(DIRECT_THREAD_PREFIX) && mid === directThreadId(reply.student_uid);
+}
+
+function tsOfReply(r) {
+  const n = Number(r?.created_ts);
+  if (Number.isFinite(n) && n > 0) return n;
+  const p = Date.parse(String(r?.created_at || ''));
+  return Number.isFinite(p) ? p : 0;
+}
+
+/** 한 학생의 direct 스레드 메시지(학생·선생님)를 시간순으로 */
+export function directThreadReplies(replies, uid) {
+  const key = directThreadId(uid);
+  if (!String(uid || '')) return [];
+  return (replies || [])
+    .filter((r) => r && String(r.message_id || '') === key)
+    .slice()
+    .sort((a, b) => tsOfReply(a) - tsOfReply(b));
+}
+

@@ -5,6 +5,8 @@ import {
   pickTranslation,
   reportSummaryKo,
   formatKstDateTime,
+  directThreadId,
+  directThreadReplies,
 } from '../lib/messengerCore.js';
 
 /** 'English' 처럼 짧은 이름만 (헤더·버튼 문구용) */
@@ -29,7 +31,25 @@ export default function TeacherRoom({ student, messages, replies, user, onBack, 
 
   const sortedAsc = useMemo(() => (messages || []).slice().sort((a, b) => msOf(a) - msOf(b)), [messages]);
   const latestMessage = sortedAsc[sortedAsc.length - 1] || null;
-  const lang = normalizeLangCode(latestMessage?.student_lang) || normalizeLangCode(student?.language) || 'en';
+  // 🆕 v1.0.4 — 학생이 먼저 보낸 1:1 대화(direct 스레드: message_id = direct_<uid>)
+  const directReplies = useMemo(() => directThreadReplies(replies || [], student?.uid), [replies, student?.uid]);
+  const lang = normalizeLangCode(latestMessage?.student_lang)
+    || normalizeLangCode(directReplies[directReplies.length - 1]?.student_lang)
+    || normalizeLangCode(student?.language) || 'en';
+  // 답장을 달 대상 — 선생님 메시지가 있으면 그 메시지(기존 그대로), 없고 학생이 먼저 보냈으면 direct 스레드
+  const sendTarget = useMemo(() => {
+    if (latestMessage) return latestMessage;
+    if (!directReplies.length || !student?.uid) return null;
+    return {
+      id: directThreadId(student.uid),
+      batch_id: '',
+      student_uid: student.uid,
+      student_name: student.name || '',
+      student_email: student.email || '',
+      student_class: student.classLabel || '',
+      student_lang: lang,
+    };
+  }, [latestMessage, directReplies, student, lang]);
 
   const repliesByMessage = useMemo(() => {
     const map = new Map();
@@ -74,20 +94,20 @@ export default function TeacherRoom({ student, messages, replies, user, onBack, 
 
   const onSend = useCallback(async () => {
     const ko = text.trim();
-    if (!ko || !latestMessage || sending) return;
+    if (!ko || !sendTarget || sending) return;
     setSending(true);
     try {
-      const res = await sendTeacherReply({ teacher: user || {}, message: latestMessage, textKo: ko });
+      const res = await sendTeacherReply({ teacher: user || {}, message: sendTarget, textKo: ko });
       if (!res.ok) throw new Error(res.reason || 'send_failed');
       setText('');
-      showToast(`✅ ${student?.name || latestMessage.student_name}님에게 답장을 보냈어요(자동 번역 포함).`);
+      showToast(`✅ ${student?.name || sendTarget.student_name}님에게 답장을 보냈어요(자동 번역 포함).`);
       if (onSent) await onSent();
     } catch (e) {
       showToast(`답장 실패: ${String(e?.message || e)}`);
     } finally {
       setSending(false);
     }
-  }, [text, latestMessage, sending, user, student, showToast, onSent]);
+  }, [text, sendTarget, sending, user, student, showToast, onSent]);
 
   return (
     <div className="room-wrap" data-testid="room-panel">
@@ -105,7 +125,7 @@ export default function TeacherRoom({ student, messages, replies, user, onBack, 
 
       <div className="chat-scroll room-scroll" data-testid="room-messages">
         <div className="chat-column">
-          {sortedAsc.length === 0 ? (
+          {sortedAsc.length === 0 && directReplies.length === 0 ? (
             <div className="welcome-card">
               <div className="welcome-emoji" aria-hidden="true">💬</div>
               <p className="welcome-title">아직 대화가 없어요</p>
@@ -180,6 +200,46 @@ export default function TeacherRoom({ student, messages, replies, user, onBack, 
             );
           })}
           <div ref={bottomRef} />
+
+          {/* 🆕 v1.0.4 — 학생이 먼저 보낸 메시지(direct 스레드) + 선생님 답장 */}
+          {directReplies.length ? (
+            <div className="room-msg-group direct-thread" data-testid="room-direct-thread">
+              <div className="day-sep"><span>💬 학생이 먼저 보낸 메시지</span></div>
+              {directReplies.map((r) => {
+                const rid = r.id || r._id;
+                if (r.from_role === 'teacher') {
+                  const tr = pickTranslation(r, 'translated') || r.text_original || '';
+                  return (
+                    <div key={rid} className="reply-row reply-right" data-testid={`room-direct-reply-${rid}`}>
+                      <span className="msg-time">{timeKst(r.created_at || r.created_ts)}</span>
+                      <div className="bubble bubble-teacher bubble-reply bubble-teacher-reply">
+                        <div className="reply-label">↩️ 선생님 답장</div>
+                        <p className="bubble-text bubble-text-sm">{r.text_ko}</p>
+                        <p className="translated-mini">🌍 {tr}</p>
+                        {r.translation_ok === false ? <p className="warn-note">번역 실패(원문 그대로 저장)</p> : null}
+                      </div>
+                    </div>
+                  );
+                }
+                return (
+                  <div key={rid} className="reply-row reply-left" data-testid={`room-direct-msg-${rid}`}>
+                    <div className="bubble bubble-student-reply">
+                      <div className="reply-label">
+                        💬 학생이 먼저 보낸 메시지 → 한국어 자동 번역
+                        {r.translation_ok === false ? <span className="warn-note tiny"> · 번역 실패(원문)</span> : null}
+                      </div>
+                      <p className="bubble-text bubble-text-ko" data-testid={`room-direct-ko-${rid}`}>{r.text_ko}</p>
+                      <details className="orig-details">
+                        <summary>원문 보기 ({langShort(r.original_lang)})</summary>
+                        <p className="original-box original-ko" data-testid={`room-direct-orig-${rid}`}>{r.text_original}</p>
+                      </details>
+                    </div>
+                    <span className="msg-time">{timeKst(r.created_at || r.created_ts)}</span>
+                  </div>
+                );
+              })}
+            </div>
+          ) : null}
         </div>
       </div>
 
@@ -201,8 +261,8 @@ export default function TeacherRoom({ student, messages, replies, user, onBack, 
               onKeyDown={(e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); onSend(); } }}
               rows={1}
               maxLength={600}
-              disabled={!latestMessage}
-              placeholder={latestMessage
+              disabled={!sendTarget}
+              placeholder={sendTarget
                 ? `${student?.name || ''}님에게 보낼 답장 (한국어 → ${langShort(lang)} 자동 번역)`
                 : '먼저 이 학생에게 공지나 숙제를 보내 주세요'}
               className="composer-input"
@@ -210,7 +270,7 @@ export default function TeacherRoom({ student, messages, replies, user, onBack, 
             <button
               type="button"
               onClick={toggleMic}
-              disabled={!latestMessage}
+              disabled={!sendTarget}
               data-testid="room-reply-mic"
               aria-label="음성 입력"
               title="🎤 음성 입력 (한국어)"
@@ -221,7 +281,7 @@ export default function TeacherRoom({ student, messages, replies, user, onBack, 
             <button
               type="button"
               onClick={onSend}
-              disabled={sending || !text.trim() || !latestMessage}
+              disabled={sending || !text.trim() || !sendTarget}
               data-testid="room-reply-send"
               className="send-btn"
               aria-label="답장 보내기"

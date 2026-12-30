@@ -15,6 +15,7 @@
  *
  * Firebase 를 import 하지 않는 순수 모듈(단위 테스트용).
  */
+import { isDirectThreadReply } from './messengerCore.js';
 
 /* ───────────────────────────── 2027 정식 학생 분류 ───────────────────────────── */
 
@@ -552,3 +553,51 @@ export function writeHeld(storage, list) {
 }
 
 export const PENALTY_REASON_PRESETS = ['숙제 미제출', '3일 미접속', '오답 복습 안 함', '목요일 수업 무단 불참'];
+
+/* ───────────────────────────── 학생이 먼저 보낸 대화(direct 스레드) ─────────────────────────────
+ * 선생님 메시지(student_messages)가 없어도 학생이 먼저 보낸 메시지(student_message_replies ·
+ * message_id = direct_<uid>)가 선생님 인박스에 보이도록, 학생별 요약 행(map)에 반영한다.
+ *   · map: uid → { messages, lastTs, lastText, lastKind, unconfirmed, pendingReply }
+ *   · messageIds: 이미 있는 student_messages 문서 id (거기 붙은 일반 답장은 기존 경로가 처리)
+ */
+export function applyDirectRepliesToSummaries(map, replies = [], messageIds = []) {
+  if (!(map instanceof Map)) return map;
+  const ids = messageIds instanceof Set ? messageIds : new Set(messageIds || []);
+  const tsOf = (r) => Number(r && r.created_ts) || Date.parse((r && r.created_at) || '') || 0;
+  const byUid = new Map();
+  for (const r of Array.isArray(replies) ? replies : []) {
+    if (!r || !isDirectThreadReply(r)) continue;
+    if (ids.has(r.message_id)) continue;
+    const uid = str(r.student_uid);
+    if (!map.has(uid)) continue;
+    if (!byUid.has(uid)) byUid.set(uid, []);
+    byUid.get(uid).push(r);
+  }
+  for (const [uid, list] of byUid) {
+    const hit = map.get(uid);
+    for (const r of list) {
+      const ts = tsOf(r);
+      if (ts > (Number(hit.lastTs) || 0)) {
+        hit.lastTs = ts;
+        if (r.from_role === 'teacher') {
+          hit.lastKind = 'text';
+          hit.lastText = `↩️ ${r.text_ko || ''}`;
+        } else {
+          hit.lastKind = 'student_reply';
+          hit.lastText = `💬 ${r.text_ko || r.text_original || ''}`;
+        }
+      }
+    }
+    const students = list.filter((r) => r.from_role !== 'teacher').sort((a, b) => tsOf(b) - tsOf(a));
+    const teachers = list.filter((r) => r.from_role === 'teacher').sort((a, b) => tsOf(b) - tsOf(a));
+    const lastStudent = students[0];
+    const lastTeacher = teachers[0];
+    const directPending = !!(lastStudent && (!lastTeacher || tsOf(lastStudent) > tsOf(lastTeacher)));
+    if (directPending) hit.pendingReply = true;
+    // 선생님 메시지가 아직 없는 학생이면 direct 스레드가 유일한 대화 → 선생님이 답장하면 답장 대기 해제
+    else if (!hit.messages || hit.messages.length === 0) hit.pendingReply = false;
+    hit.directThread = true;
+    hit.directCount = list.length;
+  }
+  return map;
+}

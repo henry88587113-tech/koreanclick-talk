@@ -21,7 +21,7 @@ import {
   limit,
 } from 'firebase/firestore/lite';
 import { db } from './firebase.js';
-import { buildRoster, buildLearningReport, translateFreeText, translateToKorean } from './messengerCore.js';
+import { buildRoster, buildLearningReport, translateFreeText, translateToKorean, directThreadId } from './messengerCore.js';
 import { PENALTY_COLLECTION, PENALTY_KINDS } from './teacherCore.js';
 
 export const MSG_COL = 'student_messages';
@@ -289,6 +289,45 @@ export async function sendStudentReply({ message, textOriginal, lang, translatio
     created_at: nowIso(),
     created_ts: Date.now(),
     owner_user_id: message.student_uid || '',
+    qa: /QA-DELETE/i.test(original),
+  };
+  const ref = await addDoc(collection(db, REPLY_COL), reply);
+  return { ok: true, reply: { id: ref.id, ...reply } };
+}
+
+/**
+ * 학생이 선생님께 **먼저** 보내는 메시지(v1.0.4) — 선생님 메시지(student_messages)가 아직 없어도 대화를 시작할 수 있다.
+ *   · 새 컬렉션 0 · 새 문서 종류 0: 기존 student_message_replies 에 message_id = directThreadId(uid) (direct_<uid>) 로 저장.
+ *   · 기존 규칙 그대로: 로그인한 학생 create 허용 · owner_user_id = 내 uid 라서 본인만 update/delete 가능.
+ *   · 내 언어 원문 → 무료 번역(translateToKorean, tier:'free')으로 한국어 저장 → 선생님 화면에서 바로 한국어로 보인다.
+ */
+export async function sendStudentDirectMessage({ student, textOriginal, lang, translation }) {
+  const original = String(textOriginal || '').trim();
+  const uid = String(student?.uid || '');
+  if (!original || !uid) return { ok: false, reason: 'empty' };
+  const studentLang = String(lang || student?.language || 'en');
+  let tr = translation;
+  if (!tr) tr = await translateToKorean(original, studentLang);
+  const textKo = tr?.ok ? tr.text : (tr?.text || original);
+  const reply = {
+    message_id: directThreadId(uid),
+    thread: 'direct',
+    batch_id: '',
+    student_uid: uid,
+    student_name: String(student?.name || ''),
+    student_email: String(student?.email || ''),
+    student_class: String(student?.classLabel || ''),
+    student_lang: studentLang,
+    from_role: 'student',
+    text_original: original,
+    original_lang: studentLang,
+    text_ko: textKo,
+    translated: { [studentLang]: original },
+    translation_ok: !!tr?.ok,
+    translation_provider: tr?.provider || '',
+    created_at: nowIso(),
+    created_ts: Date.now(),
+    owner_user_id: uid,
     qa: /QA-DELETE/i.test(original),
   };
   const ref = await addDoc(collection(db, REPLY_COL), reply);
