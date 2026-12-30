@@ -9,6 +9,9 @@ import {
   GROUP_ROOM_IDS,
   DEFAULT_GROUP_ROOM,
   GROUP_COOLDOWN_MS,
+  GROUP_POLL_MS,
+  GROUP_POLL_OVERLAP_MS,
+  GROUP_RESYNC_MS,
   GROUP_REPORT_REASONS,
   GROUP_REPORT_REASON_KEYS,
   isGroupRoomId,
@@ -32,6 +35,20 @@ import {
   countReportsByMessage,
   reportedIdsFor,
   parseReportedIds,
+  groupMaxTs,
+  initialGroupCursor,
+  groupPollSince,
+  nextGroupCursor,
+  sameGroupMessage,
+  mergeGroupMessages,
+  groupMessagesSignature,
+  isNearBottom,
+  groupLiveState,
+  groupDayKey,
+  groupLangBadge,
+  groupTimelineItems,
+  countNewGroupMessages,
+  hasNewMyGroupMessage,
 } from '../src/lib/groupRoomsCore.js';
 import { translate, DICTS, UI_LOCALE_CODES } from '../src/lib/i18n.js';
 
@@ -375,8 +392,7 @@ describe('🏘️ 학생 화면 — 독립 탭 · 3초 안내 카드 · 신고 �
     expect(g).toContain('data-testid={`group-delete-confirm-${id}`}');
     expect(g).toContain('softDeleteGroupMessage(id, { by: \'student\', uid })');
     // 내 메시지에만 삭제 · 남의 메시지에만 신고
-    expect(g).toContain('{mine && confirmDeleteId !== id ? (');
-    expect(g).toContain('{!mine ? (');
+    expect(g).toContain('{mine ? (');
     // 3초 쿨다운
     expect(g).toContain('groupCooldownState(lastSentRef.current, Date.now())');
     expect(g).toContain('setCooldownUntil(lastSentRef.current + 3000)');
@@ -438,6 +454,7 @@ describe('🏘️ 문구 (11개 언어) · 금지어 0건 · SW kct-v1.0.5', () 
     'groupCooldown', 'groupSent', 'groupSendFail', 'groupMyMsg', 'groupDelete', 'groupDeleteConfirm', 'groupDeleted',
     'groupReport', 'groupReportTitle', 'groupReportRude', 'groupReportSpam', 'groupReportOther', 'groupReported',
     'groupTranslating', 'groupTranslateFail', 'groupTranslateNow', 'groupTeacher', 'groupPinnedNotice', 'groupRefresh',
+    'groupLiveOn', 'groupLivePaused', 'groupLiveOffline', 'groupLiveConnecting', 'groupNewMessages',
   ];
 
   it('11개 언어 모두 단체방 키가 있고, 한국어 외 언어에는 한글이 없다', () => {
@@ -478,14 +495,229 @@ describe('🏘️ 문구 (11개 언어) · 금지어 0건 · SW kct-v1.0.5', () 
     }
   });
 
-  it('SW kct-v1.0.5 · 단체방 3개 기록', () => {
+  it('SW kct-v1.0.6 · 단체방 3개 · 3초 자동 반영 기록', () => {
     const sw = read('public/sw.js');
-    expect(sw).toContain("const VERSION = 'kct-v1.0.5';");
+    expect(sw).toContain("const VERSION = 'kct-v1.0.6';");
     expect(sw).toContain('단체방 3개');
     expect(sw).toContain('global_lounge');
     expect(sw).toContain('global_class');
     expect(sw).toContain('myanmar_class');
     expect(sw).toContain('talk_group_messages');
     expect(sw).toContain('3초 쿨다운');
+    expect(sw).toContain('진짜 실시간');
+  });
+});
+
+describe('⚡ v1.0.6 — 진짜 실시간(3초 자동 반영) · 카톡형 말풍선 · 자동 스크롤', () => {
+  it('실시간 상수 — 3초 폴링 · 3초 겹침 · 2분 재동기화 (무료 Spark 보호)', () => {
+    expect(GROUP_POLL_MS).toBe(3000);
+    expect(GROUP_POLL_OVERLAP_MS).toBe(3000);
+    expect(GROUP_RESYNC_MS).toBe(120000);
+  });
+
+  it('커서 — 첫 커서는 지금-15초(시계 오차 여유) · 증분 조회는 3초 겹침 · 다음 커서는 최신 ts', () => {
+    const now = 1000000;
+    // 빈 방 → now-15초
+    expect(initialGroupCursor([], now)).toBe(now - 15000);
+    // 오래된 글만 있는 방 → 여전히 now-15초
+    expect(initialGroupCursor([{ created_ts: now - 999999 }], now)).toBe(now - 15000);
+    // 방금 온 글 → 그 시각
+    expect(initialGroupCursor([{ created_ts: now - 1000 }], now)).toBe(now - 1000);
+    // 미래로 튀는 기기 시계는 now+5초로 제한
+    expect(initialGroupCursor([{ created_ts: now + 999999 }], now)).toBe(now + 5000);
+    expect(groupMaxTs([{ created_ts: 50 }, { created_ts: 900 }, { created_ts: 'x' }])).toBe(900);
+    expect(groupPollSince(0)).toBe(0);
+    expect(groupPollSince(10000)).toBe(7000);
+    expect(groupPollSince(2000)).toBe(1);
+    expect(nextGroupCursor([{ created_ts: 12000 }, { created_ts: 11000 }], 10000)).toBe(12000);
+    expect(nextGroupCursor([], 10000)).toBe(10000);
+  });
+
+  it('병합 — id 기준 새 문서 우선 · 바뀐 게 없으면 changed:false(화면 갱신 0)', () => {
+    const a = { id: 'm1', room_id: 'global_lounge', created_ts: 100, text_original: 'hi', text_ko: '안녕', original_lang: 'en', deleted: false, pinned: false, student_name: 'Eddie' };
+    const b = { id: 'm2', room_id: 'global_lounge', created_ts: 200, text_original: 'yo', text_ko: '요', original_lang: 'en', deleted: false, pinned: false, student_name: 'Mina' };
+    const first = mergeGroupMessages([], [a]);
+    expect(first.changed).toBe(true);
+    expect(first.list.map((m) => m.id)).toEqual(['m1']);
+    // 같은 문서 다시 → changed:false
+    expect(mergeGroupMessages(first.list, [{ ...a }]).changed).toBe(false);
+    // 새 문서 → changed:true
+    const second = mergeGroupMessages(first.list, [b]);
+    expect(second.changed).toBe(true);
+    expect(second.list.map((m) => m.id).sort()).toEqual(['m1', 'm2']);
+    // 수정(삭제/고정) → changed:true · 새 문서 우선
+    const third = mergeGroupMessages(second.list, [{ ...a, deleted: true }]);
+    expect(third.changed).toBe(true);
+    expect(third.list.find((m) => m.id === 'm1').deleted).toBe(true);
+    expect(sameGroupMessage(a, { ...a })).toBe(true);
+    expect(sameGroupMessage(a, { ...a, pinned: true })).toBe(false);
+    // 정렬은 기존 sortGroupMessages 몫 — 병합은 id 중복만 제거
+    expect(mergeGroupMessages(second.list, [b]).changed).toBe(false);
+  });
+
+  it('목록 지문 — 내용이 같으면 같은 지문, 다르면 달라진다', () => {
+    const rows = [
+      { id: 'm1', created_ts: 100, text_ko: '안녕', deleted: false, pinned: false },
+      { id: 'm2', created_ts: 200, text_ko: '요', deleted: false, pinned: false },
+    ];
+    expect(groupMessagesSignature(rows)).toBe(groupMessagesSignature([...rows]));
+    expect(groupMessagesSignature(rows)).not.toBe(groupMessagesSignature([{ ...rows[0], deleted: true }, rows[1]]));
+    expect(groupMessagesSignature(rows)).not.toBe(groupMessagesSignature([rows[0]]));
+  });
+
+  it('isNearBottom — 맨 아래 근처면 true, 위로 올려 읽는 중이면 false', () => {
+    expect(isNearBottom({ scrollTop: 900, scrollHeight: 1400, clientHeight: 500 })).toBe(true);
+    expect(isNearBottom({ scrollTop: 860, scrollHeight: 1400, clientHeight: 500 })).toBe(true);
+    expect(isNearBottom({ scrollTop: 400, scrollHeight: 1400, clientHeight: 500 })).toBe(false);
+    expect(isNearBottom({ scrollTop: 0, scrollHeight: 0, clientHeight: 0 })).toBe(true);
+  });
+
+  it('groupLiveState — live / paused / connecting / offline', () => {
+    const now = 100000;
+    expect(groupLiveState({ visible: false, connected: true, lastOkAt: now, now })).toBe('paused');
+    expect(groupLiveState({ visible: true, connected: false, now })).toBe('connecting');
+    expect(groupLiveState({ visible: true, connected: true, lastOkAt: now, now })).toBe('live');
+    expect(groupLiveState({ visible: true, connected: true, lastOkAt: now - 20000, now })).toBe('offline');
+  });
+
+  it('날짜 구분선 · 언어 배지 · 타임라인 항목', () => {
+    const d1 = Date.UTC(2026, 11, 30, 1, 0, 0); // 2026-12-30 10:00 KST
+    const d2 = Date.UTC(2026, 11, 30, 15, 30, 0); // 2026-12-31 00:30 KST
+    const rows = [
+      { id: 'a', created_ts: d1, original_lang: 'en' },
+      { id: 'b', created_ts: d1 + 1000, original_lang: 'my' },
+      { id: 'c', created_ts: d2, original_lang: 'ko' },
+    ];
+    expect(groupDayKey(rows[0])).toBe('2026-12-30');
+    expect(groupDayKey(rows[2])).toBe('2026-12-31');
+    expect(groupLangBadge(rows[0])).toBe('EN');
+    expect(groupLangBadge(rows[1])).toBe('MY');
+    expect(groupLangBadge({ student_lang: 'hi' })).toBe('HI');
+    expect(groupLangBadge({})).toBe('');
+    const items = groupTimelineItems(rows);
+    expect(items.map((it) => it.type)).toEqual(['day', 'msg', 'msg', 'day', 'msg']);
+    expect(items[0].day).toBe('2026-12-30');
+    expect(items[3].day).toBe('2026-12-31');
+  });
+
+  it('새 메시지 수 — 남의 새 글만 세고(내 글 제외) · 내 새 글은 따로 감지', () => {
+    const me = { id: 'me1', owner_user_id: UID, student_uid: UID, created_ts: 300 };
+    const other = { id: 'o1', owner_user_id: 'u2', student_uid: 'u2', created_ts: 400 };
+    const prev = [{ id: 'p1', owner_user_id: UID, created_ts: 100 }];
+    expect(countNewGroupMessages(prev, [{ id: 'p1', owner_user_id: UID }, other], UID)).toBe(1);
+    expect(countNewGroupMessages(prev, [{ id: 'p1' }, other, me], UID)).toBe(1);
+    expect(countNewGroupMessages(prev, [{ id: 'p1' }, me], UID)).toBe(0);
+    expect(hasNewMyGroupMessage(prev, [{ id: 'p1' }, me], UID)).toBe(true);
+    expect(hasNewMyGroupMessage(prev, [{ id: 'p1' }, other], UID)).toBe(false);
+  });
+
+  it('서비스 — pollGroupUpdates 는 created_ts 증분(단일 필드) + orderBy + limit · onSnapshot 없음 · 무료만', () => {
+    const svc = read('src/lib/groupService.js');
+    expect(svc).toContain('export async function pollGroupUpdates(sinceTs');
+    expect(svc).toContain("where('created_ts', '>', since)");
+    expect(svc).toContain("orderBy('created_ts', 'asc')");
+    expect(svc).toContain('limit(max)');
+    expect(svc).toContain('if (since <= 0) return [];');
+    expect(svc).not.toMatch(/onSnapshot\s*\(/);
+    expect(svc).not.toMatch(/https?:\/\//);
+    // 1:1 컬렉션과 여전히 완전 분리
+    expect(svc).not.toMatch(/['"]student_message_replies['"]/);
+    expect(svc).not.toMatch(/['"]student_messages['"]/);
+  });
+
+  it('학생 GroupRoomsApp — 3초 자동 반영 · 🟢 실시간 연결됨 · 엔터 즉시 전송 · ↓ 새 메시지 · 📌 1줄 배너 · 날짜 구분선 · 언어 배지', () => {
+    const g = read('src/components/GroupRoomsApp.jsx');
+    expect(g).toContain('pollGroupUpdates(groupPollSince(cursorRef.current))');
+    expect(g).toContain('setInterval(poll, GROUP_POLL_MS)');
+    expect(g).toContain('GROUP_RESYNC_MS');
+    expect(g).toContain("document.visibilityState !== 'hidden'");
+    expect(g).toContain("addEventListener('visibilitychange', onVis)");
+    expect(g).toContain('data-testid="group-live-status"');
+    expect(g).toContain("t('app.groupLiveOn')");
+    expect(g).toContain("t('app.groupLivePaused')");
+    expect(g).toContain("t('app.groupLiveOffline')");
+    expect(g).toContain('data-testid="group-new-messages-btn"');
+    expect(g).toContain("t('app.groupNewMessages', { n: newBelow })");
+    expect(g).toContain('data-testid="group-pinned-banner"');
+    expect(g).toContain('groupTimelineItems(timeline)');
+    expect(g).toContain('className="day-sep"');
+    expect(g).toContain('data-testid={`group-lang-${id}`}');
+    expect(g).toContain('type="text"');
+    expect(g).toContain("e.key === 'Enter' && !e.nativeEvent?.isComposing");
+    expect(g).toContain('enterKeyHint="send"');
+    expect(g).toContain('scrollToBottom');
+    expect(g).toContain('group-new-btn');
+    expect(g).toContain('mergeGroupMessages(prev, incoming)');
+    expect(g).toContain('isNearBottom(');
+    expect(g).toContain('initialGroupCursor(');
+    // 기존 기능 무손상
+    for (const s of ['GROUP_TUTORIAL_KEY', 'groupCooldownState', 'softDeleteGroupMessage', 'reportGroupMessage', 'translateGroupTextForViewer', 'startSpeechSession']) {
+      expect(g).toContain(s);
+    }
+  });
+
+  it('선생님 GroupRoomsAdmin — 카톡형 타임라인 · 고정된 하단 입력바(엔터 전송 + 📌 핀 토글 + 🎤) · ⋯ 메뉴 · 🚨 신고 배지/시트 · 숨긴 메시지 섹션', () => {
+    const a = read('src/components/GroupRoomsAdmin.jsx');
+    expect(a).toContain('pollGroupUpdates(groupPollSince(cursorRef.current))');
+    expect(a).toContain('setInterval(poll, GROUP_POLL_MS)');
+    expect(a).toContain("addEventListener('visibilitychange', onVis)");
+    expect(a).toContain('data-testid="group-admin-live-status"');
+    expect(a).toContain('data-testid="group-admin-composer-bar"');
+    expect(a).toContain('data-testid="group-admin-mic"');
+    expect(a).toContain('data-testid="group-admin-pin-new"');
+    expect(a).toContain('data-testid={`group-admin-menu-${id}`}');
+    expect(a).toContain('data-testid={`group-admin-actions-${id}`}');
+    expect(a).toContain('data-testid="group-admin-report-badge"');
+    expect(a).toContain('data-testid="group-admin-report-sheet"');
+    expect(a).toContain('data-testid="group-admin-hidden-section"');
+    expect(a).toContain('data-testid="group-admin-hidden-toggle"');
+    expect(a).toContain('data-testid="group-pinned-banner"');
+    expect(a).toContain('groupTimelineItems(timeline)');
+    expect(a).toContain('data-testid="group-admin-new-messages-btn"');
+    expect(a).toContain("e.key === 'Enter' && !e.nativeEvent?.isComposing");
+    expect(a).toContain('type="text"');
+    expect(a).toContain('initialGroupCursor(');
+    expect(a).toContain('mergeGroupMessages(prev[rid] || [], [r])');
+    // 기존 기능 무손상
+    for (const s of ['setGroupMessagePinned', 'softDeleteGroupMessage', 'restoreGroupMessage', 'hardDeleteGroupMessage', 'countReportsByMessage', 'startSpeechSession']) {
+      expect(a).toContain(s);
+    }
+    expect(a).not.toContain('student_message_replies');
+    expect(a).not.toContain('student_messages');
+    expect(a).not.toMatch(/onSnapshot\s*\(/);
+  });
+
+  it('TeacherApp — 단체방 탭은 카톡형 채팅에 집중(인박스 히어로 숨김) · 아래 입력바 공간 확보 · 다른 탭 그대로', () => {
+    const tapp = read('src/components/TeacherApp.jsx');
+    expect(tapp).toContain("tab === 'groups' ? 'group-tab-scroll' : ''");
+    expect(tapp).toContain("{tab !== 'groups' ? (\n            <div className=\"inbox-hero\">");
+    expect(tapp).toContain("{tab !== 'groups' && showTutorial ? (");
+    expect(tapp).toContain('data-testid="tab-chats"');
+    expect(tapp).toContain('data-testid="tab-sent"');
+    expect(tapp).toContain('<GroupRoomsAdmin user={user} t={t} showToast={showToast} />');
+    const css = read('src/styles.css');
+    expect(css).toContain('.group-tab-scroll');
+    expect(css).toContain('.group-sticky-head');
+    expect(css).toContain('.gmsg.is-mine .gmsg-bubble');
+    expect(css).toContain('.group-new-btn');
+    expect(css).toContain('.group-pin-toggle.is-on');
+  });
+
+  it('v1.0.6 문구 — 실시간 상태 5키가 11개 언어에 있고 한국어 외에는 한글이 없다', () => {
+    const keys = ['groupLiveOn', 'groupLivePaused', 'groupLiveOffline', 'groupLiveConnecting', 'groupNewMessages'];
+    for (const c of UI_LOCALE_CODES) {
+      for (const k of keys) {
+        expect(DICTS[c][`app.${k}`], `${c} app.${k}`).toBeTruthy();
+      }
+    }
+    for (const c of UI_LOCALE_CODES.filter((x) => x !== 'ko')) {
+      for (const k of keys) {
+        expect(HANGUL.test(DICTS[c][`app.${k}`]), `${c} app.${k}`).toBe(false);
+      }
+    }
+    expect(translate('ko', 'app.groupLiveOn')).toBe('실시간 연결됨');
+    expect(translate('ko', 'app.groupNewMessages', { n: 3 })).toBe('↓ 새 메시지 3개');
+    expect(translate('en', 'app.groupLiveOn')).toBe('Live');
+    expect(translate('en', 'app.groupNewMessages', { n: 2 })).toBe('↓ 2 new messages');
   });
 });

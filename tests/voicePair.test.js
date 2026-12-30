@@ -343,7 +343,7 @@ describe('🎙️ 익명 · ₩0 · 개인정보 0% 계약', () => {
   });
 
   it('PWA — SW kct-v1.0.3 · 탭 문구가 11개 언어에 있다', () => {
-    expect(read('public/sw.js')).toContain("const VERSION = 'kct-v1.0.5';");
+    expect(read('public/sw.js')).toContain("const VERSION = 'kct-v1.0.6';");
     expect(read('public/sw.js')).toContain('3분 보이스 짝꿍');
     const ui = read('src/lib/uiTranslations.js');
     expect((ui.match(/voiceTab:/g) || []).length).toBe(11);

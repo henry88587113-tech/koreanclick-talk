@@ -1,5 +1,5 @@
 /**
- * 🏘️ 단체방 Firestore 계층 (v1.0.5 · ₩0 · 규칙 변경 0)
+ * 🏘️ 단체방 Firestore 계층 (v1.0.6 · ₩0 · 규칙 변경 0 · 3초 자동 반영)
  *
  *   talk_group_messages/{auto}  — 단체방 3개 메시지 (room_id · thread:'group' · message_id:'group_<room_id>')
  *   talk_group_reports/{auto}   — 🚨 신고 접수 (신고자 본인 문서)
@@ -7,8 +7,9 @@
  *   · 라이브 규칙 그대로: 읽기 공개 · create=로그인 사용자 · update/delete=관리자 또는 owner_user_id==uid
  *     → 학생은 자기 메시지만 소프트 삭제(deleted:true) · 선생님(관리자)은 고정·숨김·복원·완전 삭제 모두 가능
  *   · 1:1 선생님 톡(student_messages · student_message_replies)과 다른 컬렉션이라 섞임 0
- *   · onSnapshot 실시간 구독 없음 — 화면을 열 때 · 방을 바꿀 때 · ↻ 때만 bounded 조회(getDocs + limit)
- *   · 유료 API 0원 — 기존 무료 번역 helper(translateToKorean / translateFreeText · tier:'free')만 재사용
+ *   · 화면을 열 때 · 방을 바꿀 때는 bounded 조회(getDocs + limit) · 그 뒤에는
+ *     pollGroupUpdates(3초 간격 · created_ts 증분 · 단일 필드 인덱스만)로 새 글만 가볍게 읽는다.
+ *     → 진짜 실시간(새로고침 0번) · Firestore lite 그대로 · 유료 API 0원
  */
 import {
   collection,
@@ -19,6 +20,7 @@ import {
   deleteDoc,
   query,
   where,
+  orderBy,
   limit,
 } from 'firebase/firestore/lite';
 import { db } from './firebase.js';
@@ -29,9 +31,11 @@ import {
   GROUP_ROOM_IDS,
   GROUP_ROOM_LOAD_LIMIT,
   GROUP_REPORT_LOAD_LIMIT,
+  GROUP_POLL_LIMIT,
   buildGroupMessage,
   buildGroupReport,
   isGroupRoomId,
+  isGroupMessageDoc,
   normalizeGroupText,
 } from './groupRoomsCore.js';
 
@@ -41,6 +45,24 @@ function rowsOf(snap) {
 
 function nowIso() {
   return new Date().toISOString();
+}
+
+/**
+ * ⚡ 실시간 자동 반영 — 3초 경량 증분 조회 (Firestore lite · 무료 Spark 보호 · ₩0)
+ *   where created_ts > since + orderBy created_ts + limit(60) → created_ts 단일 필드 인덱스만 사용(복합 인덱스 0)
+ *   · 새로 추가된 글만 읽는다(보통 0건 → 최소 1 read) · 세 방을 한 번에 조회해 화면에서 room_id 로 나눠 병합
+ *   · since <= 0 이면 아직 커서가 없다는 뜻 → 아무것도 읽지 않는다(첫 조회는 loadGroupRoom 이 담당)
+ */
+export async function pollGroupUpdates(sinceTs, { max = GROUP_POLL_LIMIT } = {}) {
+  const since = Number(sinceTs) || 0;
+  if (since <= 0) return [];
+  const snap = await getDocs(query(
+    collection(db, GROUP_COLLECTION),
+    where('created_ts', '>', since),
+    orderBy('created_ts', 'asc'),
+    limit(max),
+  ));
+  return rowsOf(snap).filter(isGroupMessageDoc);
 }
 
 /** 한 방의 메시지 — room_id 동등 조건 1개만 사용(복합 인덱스 불필요) + limit bounded */

@@ -1,5 +1,5 @@
 /**
- * 🏘️ 코리언클릭 톡 — 단체방 3개 (v1.0.5 · ₩0)
+ * 🏘️ 코리언클릭 톡 — 단체방 3개 (v1.0.6 · ₩0 · 3초 자동 반영 실시간 채팅방)
  *
  *   🌍 전체 라운지 (room_id: global_lounge) — 모든 학생 인사·응원·대회 소식
  *   🇳🇬 글로벌반   (room_id: global_class)  — 영어권 중심
@@ -22,6 +22,13 @@ export const GROUP_COOLDOWN_MS = 3000;
 export const GROUP_MESSAGE_MAX = 500;
 export const GROUP_ROOM_LOAD_LIMIT = 120;
 export const GROUP_REPORT_LOAD_LIMIT = 300;
+/** ⚡ 실시간 자동 반영(3초 경량 증분 조회) — Firestore lite · 무료 Spark 보호 */
+export const GROUP_POLL_MS = 3000;
+export const GROUP_POLL_OVERLAP_MS = 3000;
+export const GROUP_POLL_LIMIT = 60;
+export const GROUP_RESYNC_MS = 120000;
+export const GROUP_STALE_MS = 10000;
+export const GROUP_NEAR_BOTTOM_PX = 90;
 
 export const GROUP_ROOMS = [
   { id: 'global_lounge', flag: '🌍', nameKey: 'app.groupGlobalLounge', descKey: 'app.groupGlobalLoungeDesc' },
@@ -271,4 +278,149 @@ export function parseReportedIds(raw) {
     const a = JSON.parse(raw || '[]');
     return Array.isArray(a) ? a.map(String).filter(Boolean) : [];
   } catch { return []; }
+}
+
+/* ───────────────────────── ⚡ 실시간 자동 반영 (v1.0.6) ───────────────────────── */
+
+/** 목록에서 가장 최신 created_ts */
+export function groupMaxTs(list) {
+  let max = 0;
+  for (const m of list || []) {
+    const t = tsOf(m);
+    if (t > max) max = t;
+  }
+  return max;
+}
+
+/**
+ * 첫 조회 커서 — 지금부터 15초 전(기기 시계 오차 여유).
+ * 방에 최근 글이 있으면 그 시각까지 끌어올리되, 미래로 너무 튀는 시계는 now+5초로 제한.
+ */
+export function initialGroupCursor(rows, now = Date.now()) {
+  const n = Number(now) || Date.now();
+  const base = Math.max(1, n - 15000);
+  const max = groupMaxTs(rows);
+  const capped = max > 0 ? Math.min(max, n + 5000) : 0;
+  return Math.max(base, capped);
+}
+
+/** 증분 조회 시작 시각 — 3초 겹침 버퍼로 기기 시계가 조금 느린 친구의 새 글도 놓치지 않는다 */
+export function groupPollSince(cursor) {
+  const c = Number(cursor) || 0;
+  if (c <= 0) return 0;
+  return Math.max(1, c - GROUP_POLL_OVERLAP_MS);
+}
+
+/** 다음 커서 = max(이전 커서, 새로 받은 글 중 가장 최신 ts) */
+export function nextGroupCursor(rows, prevCursor = 0) {
+  return Math.max(Number(prevCursor) || 0, groupMaxTs(rows));
+}
+
+/** 같은 메시지인지(화면에 보이는 필드 기준) */
+export function sameGroupMessage(a, b) {
+  if (!a || !b) return false;
+  const keys = ['room_id', 'deleted', 'pinned', 'text_original', 'text_ko', 'original_lang', 'translations', 'created_ts', 'student_name'];
+  for (const k of keys) {
+    const av = a[k];
+    const bv = b[k];
+    if (k === 'deleted' || k === 'pinned') {
+      if (!!av !== !!bv) return false;
+    } else if (k === 'created_ts') {
+      if (Number(av) !== Number(bv)) return false;
+    } else if (String(av ?? '') !== String(bv ?? '')) return false;
+  }
+  return true;
+}
+
+/** 메시지 병합(id 기준 · 새 문서 우선) — 바뀐 게 있을 때만 changed:true → 불필요한 화면 갱신 0 */
+export function mergeGroupMessages(existing = [], incoming = []) {
+  const map = new Map();
+  for (const m of existing || []) {
+    const id = String(m?.id || m?._id || '');
+    if (id) map.set(id, m);
+  }
+  let changed = false;
+  for (const m of incoming || []) {
+    const id = String(m?.id || m?._id || '');
+    if (!id) continue;
+    const prev = map.get(id);
+    if (!prev || !sameGroupMessage(prev, m)) {
+      map.set(id, m);
+      changed = true;
+    }
+  }
+  return { list: [...map.values()], changed };
+}
+
+/** 목록 지문 — 전체 재동기화 때 "바뀐 게 없으면 setState 하지 않는다" */
+export function groupMessagesSignature(list) {
+  return (list || [])
+    .map((m) => `${String(m?.id || m?._id || '')}:${m?.deleted ? 1 : 0}:${m?.pinned ? 1 : 0}:${Number(m?.created_ts) || 0}:${String(m?.text_ko ?? '').length}:${String(m?.text_original ?? '').length}`)
+    .join('|');
+}
+
+/** 맨 아래까지 읽고 있었는지 (카톡처럼: 위로 올려 읽는 중이면 방해하지 않는다) */
+export function isNearBottom({ scrollTop, scrollHeight, clientHeight }, threshold = GROUP_NEAR_BOTTOM_PX) {
+  const remaining = Number(scrollHeight) - Number(scrollTop) - Number(clientHeight);
+  if (!Number.isFinite(remaining)) return true;
+  return remaining <= (Number(threshold) || 0);
+}
+
+/** 🟢 실시간 상태 표시: live | paused | connecting | offline */
+export function groupLiveState({ visible = true, connected = false, lastOkAt = 0, now = Date.now(), staleMs = GROUP_STALE_MS } = {}) {
+  if (!visible) return 'paused';
+  if (!connected) return 'connecting';
+  if (lastOkAt && Number(now) - Number(lastOkAt) > staleMs) return 'offline';
+  return 'live';
+}
+
+/** 날짜 구분선 키 (YYYY-MM-DD KST) */
+export function groupDayKey(m) {
+  const t = tsOf(m);
+  if (!t) return '';
+  const d = new Date(t + 9 * 60 * 60 * 1000);
+  return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}-${String(d.getUTCDate()).padStart(2, '0')}`;
+}
+
+/** 이름 옆 언어 배지 (EN · MY · KO …) */
+export function groupLangBadge(m) {
+  return String(m?.original_lang || m?.student_lang || '').trim().toUpperCase().slice(0, 5);
+}
+
+/** 타임라인 → 날짜 구분선 + 메시지 항목 */
+export function groupTimelineItems(messages) {
+  const out = [];
+  let lastDay = '';
+  for (const m of messages || []) {
+    const day = groupDayKey(m);
+    if (day && day !== lastDay) {
+      out.push({ type: 'day', key: `day-${day}`, day });
+      lastDay = day;
+    }
+    out.push({ type: 'msg', key: String(m.id || m._id), msg: m });
+  }
+  return out;
+}
+
+/** 이전 목록에 없던 '남의' 새 메시지 수 — 안 읽은 새 글 버튼에 표시 */
+export function countNewGroupMessages(prevList, nextList, uid) {
+  const seen = new Set((prevList || []).map((m) => String(m?.id || m?._id || '')));
+  let n = 0;
+  for (const m of nextList || []) {
+    const id = String(m?.id || m?._id || '');
+    if (!id || seen.has(id)) continue;
+    if (uid && isMyGroupMessage(m, uid)) continue;
+    n += 1;
+  }
+  return n;
+}
+
+/** 내가 방금 보낸 새 메시지가 목록에 들어왔는지 */
+export function hasNewMyGroupMessage(prevList, nextList, uid) {
+  if (!uid) return false;
+  const seen = new Set((prevList || []).map((m) => String(m?.id || m?._id || '')));
+  return (nextList || []).some((m) => {
+    const id = String(m?.id || m?._id || '');
+    return id && !seen.has(id) && isMyGroupMessage(m, uid);
+  });
 }

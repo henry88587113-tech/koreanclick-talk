@@ -568,9 +568,9 @@ export default function TeacherApp({ user, t, onLogout }) {
           onOpenBroadcast={(uid) => openBroadcast(uid)}
         />
       ) : (
-        <main className="chat-scroll" data-testid="teacher-inbox">
+        <main className={`chat-scroll ${tab === 'groups' ? 'group-tab-scroll' : ''}`} data-testid="teacher-inbox">
           <div className="chat-column teacher-column">
-            {showTutorial ? (
+            {tab !== 'groups' && showTutorial ? (
               <OnboardingCard
                 title={t('app.teacherTutorialTitle')}
                 accent="emerald"
@@ -585,6 +585,7 @@ export default function TeacherApp({ user, t, onLogout }) {
               />
             ) : null}
 
+            {tab !== 'groups' ? (
             <div className="inbox-hero">
               <button type="button" className="btn btn-primary btn-big btn-block" data-testid="open-broadcast-btn" onClick={() => openBroadcast('')}>
                 ＋ 📢 공지·숙제 보내기
@@ -644,6 +645,7 @@ export default function TeacherApp({ user, t, onLogout }) {
                 <div className="error-card">불러오기 오류가 있어요({bundle.error || feed.error}). [새로고침] ↻ 을 눌러 주세요.</div>
               ) : null}
             </div>
+            ) : null}
 
             <div className="inbox-tabs" role="tablist">
               <button type="button" role="tab" aria-selected={tab === 'chats'} data-testid="tab-chats" className={`inbox-tab ${tab === 'chats' ? 'is-on' : ''}`} onClick={() => setTab('chats')}>
