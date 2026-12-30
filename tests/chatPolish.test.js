@@ -5,7 +5,7 @@ import path from 'node:path';
 const ROOT = path.resolve(__dirname, '..');
 const read = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
 
-/** v1.0.7 — 💬 카톡·왓츠앱 수준 초심플 채팅 UI (선생님 1:1 · 학생 1:1 · 단체방 3개 공통) */
+/** v1.0.7~8 — 💬 카톡·왓츠앱 수준 초심플 채팅 UI (선생님 1:1 · 학생 1:1 · 단체방 3개 공통) */
 describe('💬 v1.0.7 — 100dvh flex 채팅 레이아웃 · 하단바가 메시지를 안 가림', () => {
   const css = read('src/styles.css');
 
@@ -96,9 +96,9 @@ describe('💬 v1.0.7 — 100dvh flex 채팅 레이아웃 · 하단바가 메시
     expect(css).toContain('.chat-scroll.group-tab-scroll');
   });
 
-  it('SW kct-v1.0.7 기록', () => {
+  it('SW kct-v1.0.8 기록', () => {
     const sw = read('public/sw.js');
-    expect(sw).toContain("const VERSION = 'kct-v1.0.7';");
+    expect(sw).toContain("const VERSION = 'kct-v1.0.8';");
     expect(sw).toContain('v1.0.7');
     expect(sw).toContain('100dvh');
   });

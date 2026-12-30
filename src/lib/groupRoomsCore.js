@@ -235,6 +235,42 @@ export function buildGroupMessage({
   };
 }
 
+/** 🎮 게임 방 「▶ 바로 입장」 카드 (v1.0.8) — 선생님이 1탭으로 연 배틀링고 방을 단체방에 알린다.
+ *   기존 talk_group_messages 문서에 선택 필드(card·room_url·room_code·game_label·broadcast_url)만 더한다 — 스키마 호환(5분 감시는 from_role/deleted 만 봄). */
+export const GAME_CARD_TYPE = 'game_room';
+
+export function buildGameRoomCardMessage({
+  roomId,
+  teacher = null,
+  gameId = '',
+  gameLabel = '',
+  mode = '',
+  code = '',
+  joinUrl = '',
+  broadcastUrl = '',
+  now = Date.now(),
+}) {
+  const label = String(gameLabel || '게임');
+  const codeUp = String(code || '').toUpperCase();
+  const textKo = codeUp
+    ? `🎮 게임 방이 열렸어요!\n${label}${mode ? ` · ${mode}` : ''}\n방 코드: ${codeUp}\n▶ 아래 「바로 입장」 버튼을 누르세요!`
+    : `🎮 ${label} 게임이 열렸어요!\n▶ 아래 버튼을 눌러 바로 들어가세요!`;
+  const base = buildGroupMessage({ roomId, teacher, role: 'teacher', textOriginal: textKo, now });
+  return {
+    ...base,
+    card: GAME_CARD_TYPE,
+    game_id: String(gameId || ''),
+    game_label: label,
+    room_code: codeUp,
+    room_url: String(joinUrl || ''),
+    broadcast_url: String(broadcastUrl || ''),
+  };
+}
+
+export function isGameRoomCard(msg) {
+  return !!msg && msg.card === GAME_CARD_TYPE && !!msg.room_url && !msg.deleted;
+}
+
 /** 🚨 신고 문서 — 신고자 본인(owner_user_id) · 메시지 원문 일부만 저장 */
 export function buildGroupReport({ message, reporter = {}, reason = 'rude', now = Date.now() }) {
   const r = GROUP_REPORT_REASONS.includes(reason) ? reason : 'other';

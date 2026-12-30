@@ -497,7 +497,7 @@ describe('🏘️ 문구 (11개 언어) · 금지어 0건 · SW kct-v1.0.5', () 
 
   it('SW kct-v1.0.6 · 단체방 3개 · 3초 자동 반영 기록', () => {
     const sw = read('public/sw.js');
-    expect(sw).toContain("const VERSION = 'kct-v1.0.7';");
+    expect(sw).toContain("const VERSION = 'kct-v1.0.8';");
     expect(sw).toContain('단체방 3개');
     expect(sw).toContain('global_lounge');
     expect(sw).toContain('global_class');
@@ -690,8 +690,8 @@ describe('⚡ v1.0.6 — 진짜 실시간(3초 자동 반영) · 카톡형 말�
   it('TeacherApp — 단체방 탭은 카톡형 채팅에 집중(인박스 히어로 숨김) · 아래 입력바 공간 확보 · 다른 탭 그대로', () => {
     const tapp = read('src/components/TeacherApp.jsx');
     expect(tapp).toContain("tab === 'groups' ? 'group-tab-scroll' : ''");
-    expect(tapp).toContain("{tab !== 'groups' ? (\n            <div className=\"inbox-hero\">");
-    expect(tapp).toContain("{tab !== 'groups' && showTutorial ? (");
+    expect(tapp).toContain("tab !== 'groups' && tab !== 'learning' ? (\n            <div className=\"inbox-hero\">");
+    expect(tapp).toContain("{tab !== 'groups' && tab !== 'learning' && showTutorial ? (");
     expect(tapp).toContain('data-testid="tab-chats"');
     expect(tapp).toContain('data-testid="tab-sent"');
     expect(tapp).toContain('<GroupRoomsAdmin user={user} t={t} showToast={showToast} />');

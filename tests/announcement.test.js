@@ -72,7 +72,7 @@ describe('📢 전체 학생 상단 고정 — 2027 시작 가이드 공식 공�
     const lib = read('src/lib/officialAnnouncement.js');
     expect(/\bfetch\s*\(|XMLHttpRequest|axios/.test(card + lib)).toBe(false);
     expect(/addDoc|setDoc|updateDoc|deleteDoc/.test(card + lib)).toBe(false);
-    expect(read('public/sw.js')).toContain("const VERSION = 'kct-v1.0.7';");
+    expect(read('public/sw.js')).toContain("const VERSION = 'kct-v1.0.8';");
     expect(read('public/sw.js')).toContain('2027 시작 가이드');
   });
 });

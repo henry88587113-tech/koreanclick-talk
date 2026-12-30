@@ -944,3 +944,156 @@ img { max-width: 100%; }
   .group-current { font-size: 14px; }
   .group-report-badge { padding: 0 8px; font-size: 11px; }
 }
+
+/* ═══════════════════════════════════════════════════════════
+   v1.0.8 — 🎮 게임 방 열기 (단체방 ＋ 서랍) · 📊 학습 현황 탭
+   ═══════════════════════════════════════════════════════════ */
+.group-plus-btn {
+  width: 42px; height: 42px; flex: 0 0 42px; border-radius: 50%;
+  border: 1.5px solid #c7d2fe; background: #eef2ff; color: var(--indigo-dark);
+  font-size: 22px; font-weight: 800; line-height: 1; padding: 0;
+  display: inline-flex; align-items: center; justify-content: center;
+}
+.group-plus-btn:hover { background: #e0e7ff; }
+
+.game-room-card { width: min(520px, 100%); }
+.game-room-body { gap: 12px; }
+.game-room-body a.btn { text-decoration: none; }
+.game-big-btn {
+  display: flex; flex-direction: column; align-items: center; gap: 4px; width: 100%;
+  min-height: 132px; padding: 16px 14px; border-radius: 22px;
+  border: 2px solid var(--indigo); background: linear-gradient(180deg, #eef2ff, #fff); color: #312e81;
+}
+.game-big-btn:hover { background: #e0e7ff; }
+.game-big-emoji { font-size: 40px; line-height: 1; }
+.game-big-main { font-size: 22px; font-weight: 900; }
+.game-big-sub { font-size: 13px; font-weight: 700; color: #475569; }
+.game-room-hint { text-align: center; line-height: 1.45; }
+.game-pick-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.game-pick-btn {
+  display: flex; flex-direction: column; align-items: center; gap: 2px; min-height: 112px; padding: 12px 8px;
+  border-radius: 18px; border: 2px solid var(--line); background: #fff; color: var(--ink);
+}
+.game-pick-btn:hover { border-color: var(--indigo); background: #fafbff; }
+.game-pick-btn:disabled { opacity: .6; }
+.game-pick-emoji { font-size: 30px; line-height: 1.1; }
+.game-pick-label { font-size: 17px; font-weight: 900; }
+.game-pick-desc { font-size: 11.5px; font-weight: 700; color: #64748b; line-height: 1.3; text-align: center; }
+.game-mode-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.game-mode-label { font-size: 13px; font-weight: 800; color: #475569; }
+.game-mode-note { font-size: 11.5px; font-weight: 700; color: #94a3b8; margin-left: auto; }
+.game-back-btn { align-self: flex-start; }
+.game-busy { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 24px 8px; font-size: 15px; font-weight: 800; color: #475569; }
+.game-busy-emoji { font-size: 34px; }
+.game-result-code {
+  display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 14px;
+  border-radius: 20px; background: #eef2ff; border: 2px solid #c7d2fe;
+}
+.game-result-label { font-size: 12px; font-weight: 800; color: #6366f1; }
+.game-result-code-text { font-size: 40px; font-weight: 900; letter-spacing: 4px; color: #312e81; line-height: 1.1; }
+.game-result-meta { font-size: 13px; font-weight: 800; color: #475569; }
+.game-result-lines { display: flex; flex-direction: column; gap: 4px; }
+.game-result-lines p { margin: 0; font-size: 13px; }
+.game-result-actions { display: flex; flex-direction: column; gap: 8px; }
+.game-result-sub-actions { display: flex; gap: 8px; }
+.game-result-half { flex: 1 1 0; min-width: 0; padding: 0 8px; text-decoration: none; font-size: 14px; }
+.game-result-foot { display: flex; gap: 8px; }
+.game-result-foot .btn { flex: 1 1 0; min-width: 0; }
+.game-escape-lead { margin: 0; font-size: 14px; font-weight: 700; color: #334155; line-height: 1.5; }
+
+.game-join-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 4px; margin-top: 6px; width: 100%;
+  min-height: 46px; padding: 0 16px; border-radius: 14px; background: var(--indigo); color: #fff !important;
+  font-size: 17px; font-weight: 900; text-decoration: none; box-shadow: 0 4px 12px rgba(79, 70, 229, .28);
+}
+.game-join-btn:hover { background: var(--indigo-dark); }
+.game-join-code { display: block; margin-top: 4px; font-size: 12px; font-weight: 700; color: #475569; text-align: center; letter-spacing: .5px; }
+.game-card-in-bubble { display: flex; flex-direction: column; margin-top: 4px; }
+
+/* 📊 학습 현황 */
+.learn-wrap { display: flex; flex-direction: column; gap: 10px; width: 100%; min-width: 0; }
+.learn-head {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  padding: 12px 14px; border-radius: 20px; background: #fff; border: 1px solid var(--line);
+}
+.learn-head-titles { min-width: 0; }
+.learn-title { margin: 0; font-size: 18px; font-weight: 900; color: #1e1b4b; }
+.learn-sub { margin: 2px 0 0; }
+.learn-big3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.learn-big-card {
+  display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 0;
+  border-radius: 18px; padding: 12px 6px; text-align: center; border: 1px solid var(--line); background: #fff;
+}
+.learn-big-num { font-size: 30px; font-weight: 900; line-height: 1.1; color: #1e1b4b; }
+.learn-big-num small { font-size: 13px; font-weight: 800; margin-left: 1px; color: #64748b; }
+.learn-big-label { font-size: 11.5px; font-weight: 800; color: #475569; line-height: 1.25; word-break: keep-all; }
+.learn-big-today { background: #eef2ff; border-color: #c7d2fe; }
+.learn-big-total { background: #ecfdf5; border-color: #a7f3d0; }
+.learn-big-up { background: #fff7ed; border-color: #fed7aa; }
+.learn-foot-note { margin: -2px 4px 0; line-height: 1.45; }
+.learn-card { background: #fff; border: 1px solid var(--line); border-radius: 20px; padding: 12px; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.learn-card-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; }
+.learn-h3 { margin: 0; font-size: 16px; font-weight: 900; color: #1e293b; }
+.learn-legend { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+.learn-red-dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: #ef4444; flex: 0 0 9px; box-shadow: 0 0 0 2px #fee2e2; }
+.learn-table { display: flex; flex-direction: column; gap: 6px; }
+.learn-row {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 8px; align-items: center;
+  padding: 8px 10px; border-radius: 14px; border: 1px solid var(--line); background: #fff; min-width: 0;
+}
+.learn-row.is-selected { border-color: #818cf8; background: #f5f3ff; }
+.learn-row-main { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.learn-name-btn { display: inline-flex; align-items: center; gap: 5px; flex-wrap: wrap; background: none; border: 0; padding: 0; text-align: left; color: inherit; min-width: 0; }
+.learn-name { font-size: 15px; font-weight: 800; color: #0f172a; overflow-wrap: anywhere; text-align: left; }
+.learn-row-sub { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; font-size: 12px; font-weight: 600; color: #64748b; }
+.learn-row-sub b { color: #334155; }
+.learn-total { font-size: 12.5px; font-weight: 700; color: #64748b; white-space: nowrap; }
+.learn-total b { font-size: 18px; font-weight: 900; color: #1e1b4b; }
+.learn-row-actions { grid-column: 1 / -1; display: flex; gap: 6px; flex-wrap: wrap; }
+.learn-student-select { max-width: 48%; min-height: 36px; border-radius: 12px; font-size: 13px; font-weight: 800; }
+.trend-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.trend-name { font-size: 15px; font-weight: 800; }
+.trend-badge { display: inline-flex; align-items: center; padding: 3px 10px; border-radius: 999px; font-size: 13px; font-weight: 900; background: #f1f5f9; color: #475569; }
+.trend-badge-ok { background: #dcfce7; color: #166534; }
+.trend-badge-single { background: #fef3c7; color: #92400e; }
+.trend-chart { width: 100%; }
+.trend-svg { width: 100%; height: auto; display: block; }
+.trend-grid { stroke: #e2e8f0; stroke-width: 1; }
+.trend-axis { font-size: 10px; fill: #94a3b8; font-weight: 700; }
+.trend-line { stroke: #4f46e5; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+.trend-dot { fill: #4f46e5; stroke: #fff; stroke-width: 2; }
+.trend-val { font-size: 10px; fill: #312e81; font-weight: 800; }
+.trend-empty { padding: 18px 12px; }
+.trend-single { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 14px 10px; border-radius: 16px; background: #fffbeb; border: 1px dashed #fcd34d; text-align: center; }
+.trend-single-dot { font-size: 26px; }
+.trend-single-title { margin: 0; font-size: 16px; font-weight: 900; color: #92400e; }
+.trend-single-desc { margin: 0; font-size: 12.5px; font-weight: 600; color: #78350f; line-height: 1.5; }
+.pop-list { display: flex; flex-direction: column; gap: 8px; }
+.pop-row { display: grid; grid-template-columns: 86px minmax(0, 1fr) auto; align-items: center; gap: 8px; font-size: 12.5px; font-weight: 700; color: #334155; }
+.pop-label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pop-track { height: 14px; border-radius: 999px; background: #eef2f7; overflow: hidden; }
+.pop-bar { height: 100%; border-radius: 999px; background: #4f46e5; }
+.pop-bar-battlelingo { background: #2563eb; }
+.pop-bar-malmun { background: #d97706; }
+.pop-bar-readclick { background: #5b5bd6; }
+.pop-bar-younggo { background: #16a34a; }
+.pop-bar-escape { background: #7c3aed; }
+.pop-bar-other { background: #94a3b8; }
+.pop-count { white-space: nowrap; }
+.pop-pct { color: #94a3b8; font-weight: 700; }
+
+@media (min-width: 720px) {
+  .learn-row { grid-template-columns: minmax(0, 1fr) 80px auto; }
+  .learn-row-actions { grid-column: auto; }
+  .pop-row { grid-template-columns: 110px minmax(0, 1fr) auto; }
+  .learn-big-num { font-size: 36px; }
+}
+
+/* 좁은 폰(390px)에서도 탭 4개(💬 대화 · 📢 보낸 공지 · 🏘️ 단체방 · 📊 학습 현황)가 한 줄에 — 넘침 0 */
+@media (max-width: 480px) {
+  .inbox-tabs { gap: 4px; }
+  .inbox-tab { font-size: 12px; padding: 0 3px; gap: 3px; min-height: 40px; border-radius: 12px; }
+  .inbox-tab .tab-count { font-size: 11px; }
+  .learn-big-num { font-size: 26px; }
+}
+.learn-big-sub { font-size: 10px; font-weight: 700; color: #b45309; line-height: 1.2; }

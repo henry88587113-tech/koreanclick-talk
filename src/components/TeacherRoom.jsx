@@ -6,6 +6,7 @@ import {
   reportSummaryKo,
   directThreadId,
   directThreadReplies,
+  translateFreeText,
 } from '../lib/messengerCore.js';
 
 /** 'English' 처럼 짧은 이름만 (헤더·버튼 문구용) */
@@ -13,7 +14,7 @@ function langShort(code) {
   const hit = MESSENGER_LANGUAGES.find((l) => l.code === normalizeLangCode(code));
   return hit ? hit.englishName : 'English';
 }
-import { sendTeacherReply } from '../lib/messengerService.js';
+import { sendTeacherReply, sendTeacherMessages, newBatchId } from '../lib/messengerService.js';
 import { startSpeechSession, micHintKey } from '../lib/speech.js';
 import { timeKst, msOf } from '../lib/ui.js';
 
@@ -27,8 +28,9 @@ const QUICK_REPLIES = ['잘 받았어요 👍', '고마워요!', '다시 확인�
  *  · 아래: 빠른 답장 1줄 슬림 칩 + 1줄 입력창("…님께 메시지…") + 🎤 + ➤
  *  · 방 진입 · 새 메시지·답장 도착 시 맨 아래 최신 메시지로 자동 스크롤
  */
-export default function TeacherRoom({ student, messages, replies, user, onBack, onSent, showToast }) {
-  const [text, setText] = useState('');
+export default function TeacherRoom({ student, messages, replies, user, onBack, onSent, showToast, initialDraft = '' }) {
+  // v1.0.8 — 📊 학습 현황의 [👏 칭찬 톡]·[📢 격려 톡]으로 들어오면 입력창에 초안이 채워진 채로 열린다(자동 발송 아님)
+  const [text, setText] = useState(() => String(initialDraft || ''));
   const [sending, setSending] = useState(false);
   const [micListening, setMicListening] = useState(false);
   const [micHint, setMicHint] = useState('');
@@ -122,13 +124,36 @@ export default function TeacherRoom({ student, messages, replies, user, onBack, 
 
   const onSend = useCallback(async () => {
     const ko = text.trim();
-    if (!ko || !sendTarget || sending) return;
+    const canSend = !!sendTarget || !!student?.uid;
+    if (!ko || !canSend || sending) return;
     setSending(true);
     try {
-      const res = await sendTeacherReply({ teacher: user || {}, message: sendTarget, textKo: ko });
-      if (!res.ok) throw new Error(res.reason || 'send_failed');
+      if (sendTarget) {
+        const res = await sendTeacherReply({ teacher: user || {}, message: sendTarget, textKo: ko });
+        if (!res.ok) throw new Error(res.reason || 'send_failed');
+      } else {
+        // v1.0.8 — 아직 대화가 없는 학생에게 보내는 첫 1:1 메시지(선생님이 ➤를 누를 때만 전송 · 자동 발송 아님)
+        const lang = normalizeLangCode(student?.language) || 'en';
+        const tr = await translateFreeText(ko, lang);
+        const res = await sendTeacherMessages({
+          teacher: user || {},
+          batchId: newBatchId(),
+          items: [{
+            student: {
+              uid: student.uid, name: student.name, email: student.email,
+              classLabel: student.classLabel, classId: student.classId, language: lang,
+            },
+            kind: 'text',
+            textKo: ko,
+            lang,
+            translated: tr?.ok ? tr.text : ko,
+            translationOk: !!tr?.ok,
+          }],
+        });
+        if (!res.created?.length) throw new Error(res.failed?.[0]?.reason || 'send_failed');
+      }
       setText('');
-      showToast(`✅ ${student?.name || sendTarget.student_name}님에게 보냈어요.`);
+      showToast(`✅ ${student?.name || sendTarget?.student_name}님에게 보냈어요.`);
       if (onSent) await onSent();
     } catch (e) {
       showToast(`답장 실패: ${String(e?.message || e)}`);
@@ -278,8 +303,8 @@ export default function TeacherRoom({ student, messages, replies, user, onBack, 
               onKeyDown={(e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); onSend(); } }}
               rows={1}
               maxLength={600}
-              disabled={!sendTarget}
-              placeholder={sendTarget
+              disabled={!(sendTarget || student?.uid)}
+              placeholder={sendTarget || student?.uid
                 ? `${student?.name || ''}님께 메시지…`
                 : '공지를 먼저 보내 주세요'}
               aria-label="답장 입력"
@@ -288,7 +313,7 @@ export default function TeacherRoom({ student, messages, replies, user, onBack, 
             <button
               type="button"
               onClick={toggleMic}
-              disabled={!sendTarget}
+              disabled={!(sendTarget || student?.uid)}
               data-testid="room-reply-mic"
               aria-label="음성 입력"
               title="🎤 음성 입력 (한국어)"
@@ -299,7 +324,7 @@ export default function TeacherRoom({ student, messages, replies, user, onBack, 
             <button
               type="button"
               onClick={onSend}
-              disabled={sending || !text.trim() || !sendTarget}
+              disabled={sending || !text.trim() || !(sendTarget || student?.uid)}
               data-testid="room-reply-send"
               className="send-btn"
               aria-label="답장 보내기"

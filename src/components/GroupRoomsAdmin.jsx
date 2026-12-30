@@ -21,7 +21,9 @@ import {
   viewerTextPlan,
   countNewGroupMessages,
   hasNewMyGroupMessage,
+  isGameRoomCard,
 } from '../lib/groupRoomsCore.js';
+import GameRoomSheet from './GameRoomSheet.jsx';
 import {
   loadGroupAdminBundle,
   pollGroupUpdates,
@@ -70,6 +72,8 @@ export default function GroupRoomsAdmin({ user, t, showToast }) {
   const [newBelow, setNewBelow] = useState(0);
   const [micListening, setMicListening] = useState(false);
   const [micHint, setMicHint] = useState('');
+  // 🎮 게임 방 열기 서랍 (v1.0.8 · 선생님 전용)
+  const [gameSheetOpen, setGameSheetOpen] = useState(false);
 
   const aliveRef = useRef(true);
   const reqRef = useRef(0);
@@ -421,6 +425,12 @@ export default function GroupRoomsAdmin({ user, t, showToast }) {
               ) : null}
               <p className="bubble-text bubble-text-md" data-testid={`group-admin-orig-${id}`}>{plan.main}</p>
               {plan.originalLine ? <p className="group-original" data-testid={`group-admin-ko-${id}`}>{plan.originalLine}</p> : null}
+              {isGameRoomCard(m) ? (
+                <div className="game-card-in-bubble" data-testid={`group-admin-game-card-${id}`}>
+                  <a className="game-join-btn" href={m.room_url} target="_blank" rel="noopener noreferrer">{m.room_code ? '▶ 바로 입장' : '🚪 방탈출 열기'}</a>
+                  {m.room_code ? <span className="game-join-code">방 코드 <b>{m.room_code}</b></span> : null}
+                </div>
+              ) : null}
               {String(m.from_role || '') !== 'teacher' && m.translation_ok === false ? <p className="warn-note">⚠️ 한국어 자동 번역 실패 — 원문만 저장됨</p> : null}
             </div>
             {!mine ? <span className="msg-time gmsg-time">{timeKst(m.created_at || m.created_ts)}</span> : null}
@@ -558,6 +568,16 @@ export default function GroupRoomsAdmin({ user, t, showToast }) {
       <footer className="composer-bar group-composer" data-testid="group-admin-composer-bar">
         <div className="composer-inner">
           <div className="composer-row group-composer-row">
+            <button
+              type="button"
+              onClick={() => setGameSheetOpen(true)}
+              data-testid="group-admin-plus"
+              aria-label="더 보기 — 게임 방 열기"
+              title="더 보기 — 게임 방 열기"
+              className="group-plus-btn"
+            >
+              ＋
+            </button>
             <input
               id="group-admin-input"
               type="text"
@@ -610,6 +630,17 @@ export default function GroupRoomsAdmin({ user, t, showToast }) {
           {sendErr ? <p className="form-error tiny" data-testid="group-admin-send-error">보내지 못했어요: {sendErr}</p> : null}
         </div>
       </footer>
+
+      {/* 🎮 게임 방 열기 서랍 (＋ 버튼) — 선생님 전용 · 배틀링고 방 자동 생성 + 중계화면 + 단체방 카드 */}
+      <GameRoomSheet
+        open={gameSheetOpen}
+        onClose={() => setGameSheetOpen(false)}
+        user={user}
+        roomId={roomId}
+        roomLabel={`${room.flag} ${t(room.nameKey)}`}
+        showToast={toast}
+        onCardSent={() => load(true, false)}
+      />
 
       {/* 🚨 신고 접수 시트 */}
       {showReports ? (

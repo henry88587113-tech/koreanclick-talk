@@ -45,6 +45,7 @@ import InstallButton from './InstallButton.jsx';
 import BroadcastSheet from './BroadcastSheet.jsx';
 import TeacherRoom from './TeacherRoom.jsx';
 import GroupRoomsAdmin from './GroupRoomsAdmin.jsx';
+import LearningDashboard from './LearningDashboard.jsx';
 
 const LOCAL_PENALTY_KEY = 'kct.penalties.local.v1';
 
@@ -178,6 +179,13 @@ export default function TeacherApp({ user, t, onLogout }) {
   const [feed, setFeed] = useState({ loading: true, error: '', messages: [], replies: [] });
   const [tab, setTab] = useState('chats');
   const [roomUid, setRoomUid] = useState('');
+  // 📊 학습 현황 → 👏 칭찬 톡 / 📢 격려 톡 : 1:1 톡방을 열면서 입력창에 초안을 채워 둔다(자동 발송 아님)
+  const [roomDraft, setRoomDraft] = useState('');
+  const openStudentRoom = useCallback((uid, draft = '') => {
+    if (!uid) return;
+    setRoomDraft(String(draft || ''));
+    setRoomUid(uid);
+  }, []);
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState('all');
   const [classFilter, setClassFilter] = useState('');
@@ -560,11 +568,13 @@ export default function TeacherApp({ user, t, onLogout }) {
 
       {roomUid && roomStudent ? (
         <TeacherRoom
+          key={`${roomUid}|${roomDraft ? 'draft' : 'plain'}`}
           student={roomStudent}
           messages={roomMessages}
           replies={roomReplies}
           user={user}
-          onBack={() => setRoomUid('')}
+          initialDraft={roomDraft}
+          onBack={() => { setRoomUid(''); setRoomDraft(''); }}
           onSent={reloadFeed}
           showToast={showToast}
           onOpenBroadcast={(uid) => openBroadcast(uid)}
@@ -572,7 +582,7 @@ export default function TeacherApp({ user, t, onLogout }) {
       ) : (
         <main className={`chat-scroll ${tab === 'groups' ? 'group-tab-scroll' : ''}`} data-testid="teacher-inbox">
           <div className="chat-column teacher-column">
-            {tab !== 'groups' && showTutorial ? (
+            {tab !== 'groups' && tab !== 'learning' && showTutorial ? (
               <OnboardingCard
                 title={t('app.teacherTutorialTitle')}
                 accent="emerald"
@@ -587,7 +597,7 @@ export default function TeacherApp({ user, t, onLogout }) {
               />
             ) : null}
 
-            {tab !== 'groups' ? (
+            {tab !== 'groups' && tab !== 'learning' ? (
             <div className="inbox-hero">
               <button type="button" className="btn btn-primary btn-big btn-block" data-testid="open-broadcast-btn" onClick={() => openBroadcast('')}>
                 ＋ 📢 공지·숙제 보내기
@@ -657,8 +667,11 @@ export default function TeacherApp({ user, t, onLogout }) {
               <button type="button" role="tab" aria-selected={tab === 'sent'} data-testid="tab-sent" className={`inbox-tab ${tab === 'sent' ? 'is-on' : ''}`} onClick={() => setTab('sent')}>
                 📢 보낸 공지 <span className="tab-count">{groups.length}</span>
               </button>
-              <button type="button" role="tab" aria-selected={tab === 'groups'} data-testid="tab-groups" className={`inbox-tab ${tab === 'groups' ? 'is-on' : ''}`} onClick={() => setTab('groups')}>
+              <button type="button" role="tab" aria-selected={tab === 'groups'} data-testid="tab-groups" className={`inbox-tab ${tab === 'groups' ? 'is-on' : ''}`} onClick={() => { setTab('groups'); setRoomUid(''); setRoomDraft(''); }}>
                 🏘️ 단체방
+              </button>
+              <button type="button" role="tab" aria-selected={tab === 'learning'} data-testid="tab-learning" className={`inbox-tab ${tab === 'learning' ? 'is-on' : ''}`} onClick={() => { setTab('learning'); setRoomUid(''); setRoomDraft(''); }}>
+                📊 학습 현황
               </button>
             </div>
 
@@ -757,6 +770,13 @@ export default function TeacherApp({ user, t, onLogout }) {
               </section>
             ) : tab === 'groups' ? (
               <GroupRoomsAdmin user={user} t={t} showToast={showToast} />
+            ) : tab === 'learning' ? (
+              <LearningDashboard
+                applications={(bundle.sources || {}).applications || []}
+                roster={roster}
+                showToast={showToast}
+                onOpenStudent={openStudentRoom}
+              />
             ) : (
               <section className="sent-section" data-testid="messenger-sent">
                 <div className="sent-filters">

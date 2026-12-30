@@ -169,8 +169,9 @@ describe('💬 학생이 선생님께 먼저 메시지 보내기 (direct 스레�
     expect(room).toContain('const sendTarget = useMemo(() => {');
     expect(room).toContain('id: directThreadId(student.uid)');
     expect(room).toContain('sendTeacherReply({ teacher: user || {}, message: sendTarget, textKo: ko })');
-    expect(room).toContain('disabled={!sendTarget}');
-    expect(room).toContain('disabled={sending || !text.trim() || !sendTarget}');
+    // v1.0.8 — 대화가 아직 없어도(student.uid 있으면) 첫 1:1 메시지 입력창·마이크·전송 활성
+    expect(room).toContain('disabled={!(sendTarget || student?.uid)}');
+    expect(room).toContain('disabled={sending || !text.trim() || !(sendTarget || student?.uid)}');
     // 학생이 먼저 보낸 메시지가 있으면 '아직 대화가 없어요' 카드는 숨김
     expect(room).toContain('sortedAsc.length === 0 && directReplies.length === 0');
   });
@@ -193,7 +194,7 @@ describe('💬 학생이 선생님께 먼저 메시지 보내기 (direct 스레�
 
   it('SW kct-v1.0.4 · 기존 3분 보이스 짝꿍 · 공지 접기·선메시지 기록', () => {
     const sw = read('public/sw.js');
-    expect(sw).toContain("const VERSION = 'kct-v1.0.7';");
+    expect(sw).toContain("const VERSION = 'kct-v1.0.8';");
     expect(sw).toContain('3분 보이스 짝꿍');
     expect(sw).toContain('2027 시작 가이드');
     expect(sw).toContain('direct_<uid>');

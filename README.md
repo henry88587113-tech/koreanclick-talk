@@ -39,6 +39,28 @@
   - 기존 선생님 메시지 답장 흐름·`✅ 확인했어요`·`🎙️ 3분 보이스 짝꿍` 탭은 그대로(회귀 테스트 통과).
   - ⚠️ 말문클릭 `#/teacher-messages`(학생)·관리자 학생 전달함은 선생님 메시지에 붙은 답장만 보므로 이 direct 스레드는 코리언클릭 톡에서만 보입니다.
 
+### 🎮📊 게임 방 열기 + 학습 현황 탭 — 선생님 전용 1탭 수업 도구 (2026-12-31 · SW `kct-v1.0.8`)
+
+**🎮 게임 방 열기 (Zoom 수업용 1탭 연동 · 선생님 전용)**
+- 선생님 단체방 하단 **`＋` 버튼 → 서랍 → 큰 `[🎮 게임 방 열기]`** → **빈칸 · 티키타카 · 타이핑 · 방탈출** 중 1개 고르면(인원 1:1·2:2·3:3, 기본 3:3) 한 번에:
+  1. **`battlelingo.com`에 실제 매치룸 자동 생성** — `battlelingo-app-gh` Firebase에 익명 로그인(공개 웹 설정 · ₩0) → `MatchRoom/{id}` + `_rt/arenaV5/rooms/{CODE}` + `_rt/arenaV5/lobby/{CODE}` 를 battlelingo-app `createRoomFor` 와 같은 규격으로 기록 → **실제 6자리 방 코드** 발급(중복 확인 6회). 배틀링고 소스·저장소는 건드리지 않음(읽기 전용 참고만).
+  2. **선생님용 중계화면 새 창** — `https://battlelingo.com/broadcast?code={CODE}` (팝업 차단 시 결과 카드의 `[📺 중계화면 열기]` 버튼).
+  3. **단체방에 학생용 큰 `▶ 바로 입장` 카드 자동 전송** — 기존 `talk_group_messages` 문서에 선택 필드(`card:'game_room'`, `room_url`, `room_code`, `game_label`, `broadcast_url`)만 더해 저장(스키마·5분 감시 그대로 — `from_role:'teacher'` 라 알림/자동응답 대상 아님). 학생 화면 말풍선 안에 큰 `[▶ 바로 입장]` 버튼(`https://battlelingo.com/rooms/{CODE}` · 새 탭) + `방 코드`. 그 밖에 `[▶ 방 링크]` · `[🔗 링크 복사]` · `[🔄 다른 게임]`.
+- **⚠️ 정직한 한계**: 학생이 방에 들어가려면 **battlelingo.com 무료 로그인(이메일·Google)이 처음 한 번** 필요(배틀링고 매치룸 규칙 — 로그인 후 `/rooms/{CODE}` 로 자동 복귀). 중계화면은 로그인 없이 볼 수 있음. 선생님은 방을 만든 이메일(`host_email`)로 로그인하면 RED 팀·방장(시작 버튼)이 됨.
+- **방탈출**은 맵·25문항을 배틀링고 서버 로직이 만들어 자동 생성하지 않고 **딥링크**(`battlelingo.com/escape`)로 안내 — 화면에서 `[방 만들기]` 1번 + `[📢 단체방에 방탈출 안내 카드 보내기]`.
+- 자동 생성 실패(네트워크·권한) 시 `ok:false` 로 정직하게 실패 카드 + `[🌐 배틀링고 방 만들기 열기]` 대체 링크.
+
+**📊 학습 현황 탭 (선생님 전용 대시보드 · 읽기 전용 · ₩0 · 새 서버 0)**
+- 원천: `playon-academy` Firestore **`student_history`** (5대 앱 공용 통합 이력 · 공개 읽기 · REST GET 페이징) + `korean-click-flow` **`recruit_applications_2027`** (반려 아닌 2027 명단 · 반배정 초급/중급). 이메일 → `e_…` 키 해시는 `unifiedHistory.js` 와 동일한 SHA-256. 테스트 키(`c_lingolive*`·`c_qa*`…)는 제외.
+  1. **맨 위 큰 숫자 3개** — 오늘 한 학생 수 · 총 게임 판수 · 지난주보다 실력 오른 학생 수(최근 7일 정확도 vs 그 전 · 비교 가능 인원 표시).
+  2. **누가 얼마나 했나** — 학생 이름 · 초급/중급 필터 · 최근 접속(오늘/어제/N일 전) · 가장 많이 한 게임 · 총 판수 · **3일 넘게 안 한 학생 빨간 점**.
+  3. **실력 오르는지** — 학생 이름을 누르거나 선택하면 **날짜별 정확도 꺾은선(SVG)** + `↑ +2.7%` 변화량 · 데이터가 1일치면 **'측정 중'** 정직 표시.
+  4. **어떤 게임이 인기인가** — 배틀링고 · 말문클릭 · 읽기클릭 · 영고 · 방탈출 비중 막대(판수·%).
+  5. **👏 칭찬 톡 / 📢 격려 톡** — 누르면 그 학생 **1:1 톡방이 열리고 입력창에 초안이 채워짐**(`initialDraft`) — **자동 발송 아님**, 선생님이 확인하고 `➤`를 눌러야 전송. 아직 대화가 없는 학생에게도 첫 메시지를 보낼 수 있음(`sendTeacherMessages`).
+- `↻ 새로고침` 버튼 · 날짜가 바뀌면 60초마다 '오늘' 재계산 · 모바일 `390×844` 가로 넘침 0 · 4탭(💬 대화 · 📢 보낸 공지 · 🏘️ 단체방 · 📊 학습 현황)이 한 줄에.
+- 코드: `src/components/GameRoomSheet.jsx` · `src/lib/battleRoom.js` · `src/lib/learningCore.js` · `learningService.js` · `src/components/LearningDashboard.jsx` · `tests/gameRoom.test.js` · `tests/learning.test.js`
+- 실측(2026-12-31 07:47 KST): 2027 학생 20명 · 오늘 한 학생 4명 · 총 297판(전체 624판 중) · 실력 오른 학생 0명(비교 가능 2명) · 테스트 방·카드는 확인 후 즉시 삭제(0건).
+
 ### 💬 초심플 카톡형 채팅 UI — 가림·잘림·과대글씨 4대 결함 수리 (2026-12-31 · SW `kct-v1.0.7`)
 - 성헌님 폰 캡처(하단 입력바가 학생 메시지를 가림 · placeholder 2줄 잘림 · 글자 과대 → 메시지 1개가 화면을 꽉 채움) + `"너무 어려워 ㅜㅜ"` 지적 반영.
 - **레이아웃을 `100dvh` 세로 flex로 교체**: `chat-app`(100dvh·flex column) 안에 스크롤 영역(`flex:1 · min-height:0 · overflow-y:auto`) + **입력바(`flex:0 0 auto` · 더 이상 `position:fixed` 아님)**. 하단 입력바·빠른 답장 칩이 메시지를 **0px도 가리지 않음**(`rect.bottom ≤ footer.top` 실측 0px).
@@ -95,7 +117,7 @@
 ```bash
 npm install
 npm run dev        # 로컬 개발
-npm test           # 단위 테스트 82개 (파서·리포트·i18n·PWA 계약 + 3분 보이스 짝꿍)
+npm test           # 단위테스트 188개 (파서·리포트·i18n·PWA 계약 + 단체방 + 학습 현황 + 게임 방)
 npm run build      # dist/ 빌드 (상대 경로 base './')
 ```
 
@@ -107,7 +129,7 @@ npm run build      # dist/ 빌드 (상대 경로 base './')
 index.html
 public/
   manifest.json         # 코리언클릭 톡 / 클릭톡 · standalone · 아이콘 4종
-  sw.js                 # 네트워크 우선 + 오프라인 캐시 (VERSION = kct-v1.0.7)
+  sw.js                 # 네트워크 우선 + 오프라인 캐시 (VERSION = kct-v1.0.8)
   icons/                # 192 · 512 · maskable · apple-touch · favicon
 src/
   App.jsx               # 로그인 상태 → 역할(관리자=선생님 / 그 외=학생) 자동 분기

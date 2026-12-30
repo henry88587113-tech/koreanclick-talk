@@ -34,6 +34,7 @@ import {
   GROUP_POLL_LIMIT,
   buildGroupMessage,
   buildGroupReport,
+  buildGameRoomCardMessage,
   isGroupRoomId,
   isGroupMessageDoc,
   normalizeGroupText,
@@ -134,6 +135,17 @@ export async function sendGroupMessage({
     translationProvider: tr?.provider || '',
     pinned: isTeacher ? !!pinned : false,
   });
+  const ref = await addDoc(collection(db, GROUP_COLLECTION), docData);
+  return { ok: true, message: { id: ref.id, _id: ref.id, ...docData } };
+}
+
+/** 🎮 게임 방 「▶ 바로 입장」 카드 전송 (v1.0.8) — 선생님이 1탭으로 연 방을 단체방에 자동 알림 */
+export async function sendGameRoomCard({
+  roomId, teacher = {}, gameId = '', gameLabel = '', mode = '', code = '', joinUrl = '', broadcastUrl = '', now = Date.now(),
+}) {
+  if (!isGroupRoomId(roomId)) return { ok: false, reason: 'bad_room' };
+  if (!teacher?.uid) return { ok: false, reason: 'no_user' };
+  const docData = buildGameRoomCardMessage({ roomId, teacher, gameId, gameLabel, mode, code, joinUrl, broadcastUrl, now });
   const ref = await addDoc(collection(db, GROUP_COLLECTION), docData);
   return { ok: true, message: { id: ref.id, _id: ref.id, ...docData } };
 }

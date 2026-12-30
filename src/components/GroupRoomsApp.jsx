@@ -30,6 +30,7 @@ import {
   countNewGroupMessages,
   hasNewMyGroupMessage,
   parseReportedIds,
+  isGameRoomCard,
 } from '../lib/groupRoomsCore.js';
 import {
   loadGroupRoom,
@@ -503,6 +504,14 @@ export default function GroupRoomsApp({ user, t, lang }) {
             <div className={`bubble gmsg-bubble ${mine ? 'bubble-me' : 'bubble-teacher'} ${isTeacherMsg && !mine ? 'group-bubble-teacher' : ''} ${m.pinned ? 'gmsg-bubble-pin' : ''}`} data-testid={`group-bubble-${id}`}>
               <p className="bubble-text bubble-text-md" data-testid={`group-text-${id}`} dir={code === 'ar' ? 'rtl' : undefined}>{plan.main}</p>
               {plan.originalLine ? <p className="group-original" data-testid={`group-original-${id}`}>{plan.originalLine}</p> : null}
+              {isGameRoomCard(m) ? (
+                <div className="game-card-in-bubble" data-testid={`game-card-${id}`}>
+                  <a className="game-join-btn" data-testid={`game-join-btn-${id}`} href={m.room_url} target="_blank" rel="noopener noreferrer">
+                    {m.room_code ? '▶ 바로 입장' : '🚪 방탈출 열기'}
+                  </a>
+                  {m.room_code ? <span className="game-join-code">방 코드 <b>{m.room_code}</b></span> : null}
+                </div>
+              ) : null}
               {plan.status === 'pending' ? <p className="group-tr-note" data-testid={`group-translating-${id}`}>🌐 {t('app.groupTranslating')}</p> : null}
               {plan.status === 'failed' ? <p className="warn-note" data-testid={`group-translate-fail-${id}`}>{t('app.groupTranslateFail')}</p> : null}
               {plan.status === 'manual' ? (
