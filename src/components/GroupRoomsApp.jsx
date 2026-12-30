@@ -414,7 +414,7 @@ export default function GroupRoomsApp({ user, t, lang }) {
           {!loading && !error && pinned.length === 0 && timeline.length === 0 ? (
             <div data-testid="group-empty" className="welcome-card">
               <div className="welcome-emoji" aria-hidden="true">{room.flag}</div>
-              <p className="welcome-title">{room.flag} {t(room.nameKey)}</p>
+              <p className="welcome-title">{t(room.nameKey)}</p>
               <p className="welcome-desc">{t('app.groupSubtitle')}</p>
               <p className="welcome-cta">{t('app.groupEmpty')}</p>
             </div>

@@ -177,7 +177,7 @@ export default function GroupRoomsAdmin({ user, t, showToast }) {
       </div>
 
       <div className="group-admin-composer">
-        <label className="field-label" htmlFor="group-admin-input">📢 {t(roomOfNameKey(roomId))} 전체에 공지·응원 보내기</label>
+        <label className="field-label" htmlFor="group-admin-input">📢 {t(roomOfNameKey(roomId))}에 공지·응원 보내기</label>
         <textarea
           id="group-admin-input"
           className="text-input group-admin-textarea"
