@@ -87,7 +87,7 @@ export default function GroupRoomsAdmin({ user, t, showToast }) {
   const toast = useCallback((msg) => { if (typeof showToast === 'function') showToast(msg); }, [showToast]);
 
   const scrollToBottom = useCallback((smooth = false) => {
-    const el = scrollElRef.current || (rootRef.current && rootRef.current.closest ? rootRef.current.closest('.chat-scroll') : null);
+    const el = scrollElRef.current || (rootRef.current && rootRef.current.querySelector ? rootRef.current.querySelector('.group-admin-scroll') : null);
     scrollElRef.current = el;
     if (!el) return;
     requestAnimationFrame(() => {
@@ -124,10 +124,10 @@ export default function GroupRoomsAdmin({ user, t, showToast }) {
     }
   }, []);
 
-  // 처음 열기 + 스크롤 컨테이너 연결
+  // 처음 열기 + 스크롤 컨테이너 연결 (v1.0.7 — footer가 흐름 안 · 가운데 목록만 따로 스크롤)
   useEffect(() => {
     aliveRef.current = true;
-    const el = rootRef.current && rootRef.current.closest ? rootRef.current.closest('.chat-scroll') : null;
+    const el = rootRef.current && rootRef.current.querySelector ? rootRef.current.querySelector('.group-admin-scroll') : null;
     scrollElRef.current = el;
     if (el) { try { el.scrollTop = 0; } catch { /* noop */ } }
     load(false, true);
@@ -206,7 +206,6 @@ export default function GroupRoomsAdmin({ user, t, showToast }) {
     el.addEventListener('scroll', onScroll, { passive: true });
     return () => el.removeEventListener('scroll', onScroll);
   }, []);
-
   const reportMap = useMemo(() => countReportsByMessage(reports), [reports]);
   const all = useMemo(() => sortGroupMessages(rooms[roomId] || []), [rooms, roomId]);
   const { pinned, timeline } = useMemo(() => splitPinnedGroupMessages(rooms[roomId] || []), [rooms, roomId]);
@@ -512,9 +511,10 @@ export default function GroupRoomsAdmin({ user, t, showToast }) {
         </div>
       </div>
 
-      <div className="group-admin-meta field-hint" data-testid="group-admin-count">
-        메시지 {all.length}개(숨김 {hidden.length}) · 🚨 신고 {roomReports.length}건 · {loadedAt ? formatKstDateTime(loadedAt) : ''}
-      </div>
+      <div className="group-admin-scroll" data-testid="group-admin-scroll" ref={scrollElRef}>
+        <div className="group-admin-meta field-hint" data-testid="group-admin-count">
+          메시지 {all.length}개(숨김 {hidden.length}) · 🚨 신고 {roomReports.length}건 · {loadedAt ? formatKstDateTime(loadedAt) : ''}
+        </div>
 
       {error ? <div className="error-card" data-testid="group-admin-error">불러오기 오류: {error}</div> : null}
       {loading && all.length === 0 ? <div className="state-card">불러오는 중…</div> : null}
@@ -546,6 +546,7 @@ export default function GroupRoomsAdmin({ user, t, showToast }) {
           {hiddenOpen ? <div className="group-timeline">{hidden.map(renderBubble)}</div> : null}
         </section>
       ) : null}
+      </div>
 
       {newBelow > 0 ? (
         <button type="button" className="group-new-btn" data-testid="group-admin-new-messages-btn" onClick={() => { setNewBelow(0); stickRef.current = true; scrollToBottom(true); }}>

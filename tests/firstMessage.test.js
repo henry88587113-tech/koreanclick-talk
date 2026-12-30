@@ -162,8 +162,9 @@ describe('💬 학생이 선생님께 먼저 메시지 보내기 (direct 스레�
     expect(room).toContain("directThreadId,");
     expect(room).toContain("directThreadReplies(replies || [], student?.uid)");
     expect(room).toContain('data-testid="room-direct-thread"');
-    expect(room).toContain('data-testid={`room-direct-msg-${rid}`}');
-    expect(room).toContain('data-testid={`room-direct-reply-${rid}`}');
+    // v1.0.7 — 말풍선 렌더 헬퍼로 정리(같은 data-testid: room-direct-msg-<id> · room-direct-reply-<id>)
+    expect(room).toContain("testPrefix: 'room-direct-msg'");
+    expect(room).toContain('`room-direct-reply-${r.id || r._id}`');
     // 선생님 메시지가 없어도 direct 스레드가 있으면 입력창·마이크·전송 활성 + 그 스레드로 답장
     expect(room).toContain('const sendTarget = useMemo(() => {');
     expect(room).toContain('id: directThreadId(student.uid)');
@@ -192,7 +193,7 @@ describe('💬 학생이 선생님께 먼저 메시지 보내기 (direct 스레�
 
   it('SW kct-v1.0.4 · 기존 3분 보이스 짝꿍 · 공지 접기·선메시지 기록', () => {
     const sw = read('public/sw.js');
-    expect(sw).toContain("const VERSION = 'kct-v1.0.6';");
+    expect(sw).toContain("const VERSION = 'kct-v1.0.7';");
     expect(sw).toContain('3분 보이스 짝꿍');
     expect(sw).toContain('2027 시작 가이드');
     expect(sw).toContain('direct_<uid>');

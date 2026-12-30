@@ -4,7 +4,6 @@ import {
   normalizeLangCode,
   pickTranslation,
   reportSummaryKo,
-  formatKstDateTime,
   directThreadId,
   directThreadReplies,
 } from '../lib/messengerCore.js';
@@ -16,18 +15,26 @@ function langShort(code) {
 }
 import { sendTeacherReply } from '../lib/messengerService.js';
 import { startSpeechSession, micHintKey } from '../lib/speech.js';
-import { timeKst, dayKst, msOf, initials } from '../lib/ui.js';
+import { timeKst, msOf } from '../lib/ui.js';
 
 const QUICK_REPLIES = ['잘 받았어요 👍', '고마워요!', '다시 확인해 주세요', '수고했어요!'];
 
-/** 💬 선생님 ↔ 학생 1:1 채팅방 — 학생 외국어 답장은 한국어 자동 번역(크게) + 원문 보기 */
+/**
+ * 💬 선생님 ↔ 학생 1:1 채팅방 — v1.0.7 카톡처럼 심플한 카톡형 레이아웃
+ *  · 위: 슬림 1줄 헤더(← · 학생 이름 · 반)
+ *  · 가운데: 자연 스크롤(flex 1 · overflow-y auto) — 하단 입력바가 메시지를 절대 가리지 않음
+ *  · 말풍선: 진한 한국어 한 덩어리 + 아래 작은 연회색 원문 1줄 (긴 배지·설명 제거)
+ *  · 아래: 빠른 답장 1줄 슬림 칩 + 1줄 입력창("…님께 메시지…") + 🎤 + ➤
+ *  · 방 진입 · 새 메시지·답장 도착 시 맨 아래 최신 메시지로 자동 스크롤
+ */
 export default function TeacherRoom({ student, messages, replies, user, onBack, onSent, showToast }) {
   const [text, setText] = useState('');
   const [sending, setSending] = useState(false);
   const [micListening, setMicListening] = useState(false);
   const [micHint, setMicHint] = useState('');
   const micRef = useRef(null);
-  const bottomRef = useRef(null);
+  const scrollRef = useRef(null);
+  const inputRef = useRef(null);
 
   const sortedAsc = useMemo(() => (messages || []).slice().sort((a, b) => msOf(a) - msOf(b)), [messages]);
   const latestMessage = sortedAsc[sortedAsc.length - 1] || null;
@@ -62,9 +69,30 @@ export default function TeacherRoom({ student, messages, replies, user, onBack, 
     return map;
   }, [replies]);
 
+  /* 맨 아래로 자동 스크롤 — 스크롤 영역(room-scroll)만 움직인다 · 하단 바는 흐름 안이라 겹치지 않음 */
+  const scrollToBottom = useCallback((smooth = false) => {
+    const el = scrollRef.current;
+    if (!el) return;
+    requestAnimationFrame(() => {
+      try {
+        if (typeof el.scrollTo === 'function') el.scrollTo({ top: el.scrollHeight, behavior: smooth ? 'smooth' : 'auto' });
+        else el.scrollTop = el.scrollHeight;
+      } catch { el.scrollTop = el.scrollHeight; }
+    });
+  }, []);
+
   useEffect(() => {
-    try { bottomRef.current?.scrollIntoView({ block: 'end' }); } catch { /* noop */ }
-  }, [sortedAsc.length, (replies || []).length]);
+    scrollToBottom(false);
+  }, [sortedAsc.length, (replies || []).length, directReplies.length, scrollToBottom]);
+
+  /* 입력창 자동 높이 — 1줄 44px 시작, 내용·글자 확대(150%)에도 안 잘리게 최대 96px까지 */
+  useEffect(() => {
+    const el = inputRef.current;
+    if (!el) return;
+    el.style.height = 'auto';
+    const borderH = Math.max(0, el.offsetHeight - el.clientHeight);
+    el.style.height = `${Math.min(96, Math.max(44, el.scrollHeight + borderH))}px`;
+  }, [text]);
 
   useEffect(() => () => {
     try { micRef.current?.abort?.(); } catch { /* noop */ }
@@ -100,7 +128,7 @@ export default function TeacherRoom({ student, messages, replies, user, onBack, 
       const res = await sendTeacherReply({ teacher: user || {}, message: sendTarget, textKo: ko });
       if (!res.ok) throw new Error(res.reason || 'send_failed');
       setText('');
-      showToast(`✅ ${student?.name || sendTarget.student_name}님에게 답장을 보냈어요(자동 번역 포함).`);
+      showToast(`✅ ${student?.name || sendTarget.student_name}님에게 보냈어요.`);
       if (onSent) await onSent();
     } catch (e) {
       showToast(`답장 실패: ${String(e?.message || e)}`);
@@ -109,22 +137,57 @@ export default function TeacherRoom({ student, messages, replies, user, onBack, 
     }
   }, [text, sendTarget, sending, user, student, showToast, onSent]);
 
+  /* 학생 답장 — 진한 한국어 + 아래 작은 연회색 원문 1줄 (원문 = 한국어면 중복이라 생략) */
+  const renderStudentBubble = (r, { testPrefix, koTestId, origTestId }) => {
+    const rid = r.id || r._id;
+    const ko = String(r.text_ko || '').trim();
+    const orig = String(r.text_original || '').trim();
+    return (
+      <div key={rid} className="reply-row reply-left" data-testid={`${testPrefix}-${rid}`}>
+        <div className="bubble bubble-student-reply">
+          {r.translation_ok === false ? <div className="reply-label">원문</div> : null}
+          <p className="bubble-text bubble-text-ko" data-testid={koTestId ? `${koTestId}-${rid}` : undefined}>{r.text_ko}</p>
+          {orig && orig !== ko ? (
+            <p className="bubble-original" data-testid={origTestId ? `${origTestId}-${rid}` : undefined} title={orig}>{r.text_original}</p>
+          ) : null}
+        </div>
+        <span className="msg-time">{timeKst(r.created_at || r.created_ts)}</span>
+      </div>
+    );
+  };
+
+  /* 선생님 답장 — 진한 한국어 + 아래 작은 연회색 번역(줄바꿈 그대로 · 읽기 편하게) */
+  const renderTeacherReplyBubble = (r, testId) => {
+    const tr = pickTranslation(r, 'translated') || r.text_original || '';
+    const same = String(tr || '').trim() === String(r.text_ko || '').trim();
+    return (
+      <div key={r.id || r._id} className="reply-row reply-right" data-testid={testId}>
+        <span className="msg-time">{timeKst(r.created_at || r.created_ts)}</span>
+        <div className="bubble bubble-teacher bubble-reply bubble-teacher-reply">
+          <p className="bubble-text bubble-text-sm">{r.text_ko}</p>
+          {tr && !same ? <p className="translated-mini" title={tr}>{tr}</p> : null}
+          {r.translation_ok === false ? <p className="warn-note">번역 실패</p> : null}
+        </div>
+      </div>
+    );
+  };
+
   return (
     <div className="room-wrap" data-testid="room-panel">
-      <div className="room-head">
-        <button type="button" className="icon-btn" data-testid="room-back" onClick={onBack} aria-label="뒤로">←</button>
-        <div className="avatar avatar-student" aria-hidden="true">{initials(student?.name)}</div>
+      {/* 슬림 1줄 헤더 — ← · 학생 이름 · 반 */}
+      <div className="room-head" data-testid="room-head">
+        <button type="button" className="icon-btn room-back-btn" data-testid="room-back" onClick={onBack} aria-label="뒤로">←</button>
         <div className="room-head-titles">
-          <div className="chat-topbar-title">{student?.name || latestMessage?.student_name || '학생'}</div>
-          <div className="chat-topbar-sub">{student?.classLabel || '미배정'} · {langShort(lang)}</div>
+          <span className="room-name">{student?.name || latestMessage?.student_name || '학생'}</span>
+          <span className="room-class">{student?.classLabel || '미배정'}</span>
         </div>
-        <button type="button" className="pill-btn" data-testid="room-broadcast-btn" onClick={() => onOpenBroadcast && onOpenBroadcast(student?.uid)}>
+        <button type="button" className="pill-btn room-notice-btn" data-testid="room-broadcast-btn" onClick={() => onOpenBroadcast && onOpenBroadcast(student?.uid)}>
           📢 공지
         </button>
       </div>
 
-      <div className="chat-scroll room-scroll" data-testid="room-messages">
-        <div className="chat-column">
+      <div className="chat-scroll room-scroll" data-testid="room-messages" ref={scrollRef}>
+        <div className="chat-column room-column">
           {sortedAsc.length === 0 && directReplies.length === 0 ? (
             <div className="welcome-card">
               <div className="welcome-emoji" aria-hidden="true">💬</div>
@@ -138,113 +201,66 @@ export default function TeacherRoom({ student, messages, replies, user, onBack, 
 
           {sortedAsc.map((m) => {
             const relReplies = repliesByMessage.get(m.id) || [];
+            const trText = pickTranslation(m, 'translated');
             return (
               <div key={m.id} className="room-msg-group">
                 <div className="msg-row msg-left" data-testid={`room-msg-${m.id}`}>
                   <div className="msg-col">
                     <div className="bubble bubble-teacher">
                       <div className="bubble-badges">
-                        <span className={`chip ${m.kind === 'report' ? 'chip-indigo' : 'chip-muted'}`}>
-                          {m.kind === 'report' ? '📊 학습 리포트(선생님 → 학생)' : '✉️ 선생님 메시지'}
-                        </span>
-                        {m.pinned ? <span className="chip chip-amber">📌</span> : null}
+                        {m.kind === 'report' ? <span className="chip chip-indigo">📊 학습 리포트</span> : null}
+                        {m.pinned ? <span className="chip chip-amber">📌 공지</span> : null}
                         {m.due_label ? <span className="chip chip-rose">⏳ {m.due_label}</span> : null}
-                        {m.confirmed ? <span className="chip chip-emerald">✅ 확인됨</span> : <span className="chip chip-amber">⏳ 미확인</span>}
+                        {m.confirmed ? <span className="chip chip-emerald">✅ 확인</span> : null}
                       </div>
-                      <p className="bubble-text bubble-text-md">{m.kind === 'report' ? `💬 ${m.text_ko}` : m.text_ko}</p>
-                      <p className="translated-mini">🌍 {pickTranslation(m, 'translated')}</p>
+                      <p className="bubble-text bubble-text-md">{m.kind === 'report' ? `📊 ${m.text_ko}` : m.text_ko}</p>
+                      {trText && String(trText).trim() !== String(m.text_ko || '').trim() ? (
+                        <p className="translated-mini">🌍 {trText}</p>
+                      ) : null}
                       {m.kind === 'report' && m.report ? (
                         <p className="report-summary-line">📊 {reportSummaryKo(m.report)}</p>
                       ) : null}
                     </div>
                     <div className="msg-meta">
-                      <span className="msg-time">{timeKst(m.created_at)}{m.confirmed_at ? ` · ✅ ${formatKstDateTime(m.confirmed_at).slice(5, 16)}` : ''}</span>
+                      <span className="msg-time">{timeKst(m.created_at)}</span>
                     </div>
 
                     {relReplies.map((r) => {
-                      const isTeacher = r.from_role === 'teacher';
-                      const tr = pickTranslation(r, 'translated') || r.text_original || '';
-                      if (isTeacher) {
-                        return (
-                          <div key={r.id} className="reply-row reply-right" data-testid={`room-reply-${r.id}`}>
-                            <span className="msg-time">{timeKst(r.created_at)}</span>
-                            <div className="bubble bubble-teacher bubble-reply bubble-teacher-reply">
-                              <div className="reply-label">↩️ 선생님 답장</div>
-                              <p className="bubble-text bubble-text-sm">{r.text_ko}</p>
-                              <p className="translated-mini">🌍 {tr}</p>
-                              {r.translation_ok === false ? <p className="warn-note">번역 실패(원문 그대로 저장)</p> : null}
-                            </div>
-                          </div>
-                        );
+                      if (r.from_role === 'teacher') {
+                        return renderTeacherReplyBubble(r, `room-reply-${r.id}`);
                       }
-                      return (
-                        <div key={r.id} className="reply-row reply-left" data-testid={`room-reply-${r.id}`}>
-                          <div className="bubble bubble-student-reply">
-                            <div className="reply-label">
-                              💬 학생 답장 → 한국어 자동 번역
-                              {r.translation_ok === false ? <span className="warn-note tiny"> · 번역 실패(원문)</span> : null}
-                            </div>
-                            <p className="bubble-text bubble-text-ko" data-testid={`room-reply-ko-${r.id}`}>{r.text_ko}</p>
-                            <details className="orig-details">
-                              <summary>원문 보기 ({langShort(r.original_lang)})</summary>
-                              <p className="original-box original-ko" data-testid={`room-reply-orig-${r.id}`}>{r.text_original}</p>
-                            </details>
-                          </div>
-                          <span className="msg-time">{timeKst(r.created_at)}</span>
-                        </div>
-                      );
+                      return renderStudentBubble(r, {
+                        testPrefix: 'room-reply',
+                        koTestId: 'room-reply-ko',
+                        origTestId: 'room-reply-orig',
+                      });
                     })}
                   </div>
                 </div>
               </div>
             );
           })}
-          <div ref={bottomRef} />
 
           {/* 🆕 v1.0.4 — 학생이 먼저 보낸 메시지(direct 스레드) + 선생님 답장 */}
           {directReplies.length ? (
             <div className="room-msg-group direct-thread" data-testid="room-direct-thread">
-              <div className="day-sep"><span>💬 학생이 먼저 보낸 메시지</span></div>
               {directReplies.map((r) => {
-                const rid = r.id || r._id;
                 if (r.from_role === 'teacher') {
-                  const tr = pickTranslation(r, 'translated') || r.text_original || '';
-                  return (
-                    <div key={rid} className="reply-row reply-right" data-testid={`room-direct-reply-${rid}`}>
-                      <span className="msg-time">{timeKst(r.created_at || r.created_ts)}</span>
-                      <div className="bubble bubble-teacher bubble-reply bubble-teacher-reply">
-                        <div className="reply-label">↩️ 선생님 답장</div>
-                        <p className="bubble-text bubble-text-sm">{r.text_ko}</p>
-                        <p className="translated-mini">🌍 {tr}</p>
-                        {r.translation_ok === false ? <p className="warn-note">번역 실패(원문 그대로 저장)</p> : null}
-                      </div>
-                    </div>
-                  );
+                  return renderTeacherReplyBubble(r, `room-direct-reply-${r.id || r._id}`);
                 }
-                return (
-                  <div key={rid} className="reply-row reply-left" data-testid={`room-direct-msg-${rid}`}>
-                    <div className="bubble bubble-student-reply">
-                      <div className="reply-label">
-                        💬 학생이 먼저 보낸 메시지 → 한국어 자동 번역
-                        {r.translation_ok === false ? <span className="warn-note tiny"> · 번역 실패(원문)</span> : null}
-                      </div>
-                      <p className="bubble-text bubble-text-ko" data-testid={`room-direct-ko-${rid}`}>{r.text_ko}</p>
-                      <details className="orig-details">
-                        <summary>원문 보기 ({langShort(r.original_lang)})</summary>
-                        <p className="original-box original-ko" data-testid={`room-direct-orig-${rid}`}>{r.text_original}</p>
-                      </details>
-                    </div>
-                    <span className="msg-time">{timeKst(r.created_at || r.created_ts)}</span>
-                  </div>
-                );
+                return renderStudentBubble(r, {
+                  testPrefix: 'room-direct-msg',
+                  koTestId: 'room-direct-ko',
+                  origTestId: 'room-direct-orig',
+                });
               })}
             </div>
           ) : null}
         </div>
       </div>
 
-      {/* 하단 입력 바 — 빠른 답장 칩 + 입력 + 🎤 + 보내기 */}
-      <footer className="composer-bar" data-testid="room-composer">
+      {/* 하단 입력 바 — 1줄 슬림 빠른 답장 칩 + 1줄 입력창 + 🎤 + ➤ (흐름 안 · 메시지를 가리지 않음) */}
+      <footer className="composer-bar room-composer" data-testid="room-composer">
         <div className="composer-inner">
           <div className="quick-chips" data-testid="quick-replies">
             {QUICK_REPLIES.map((q, i) => (
@@ -255,6 +271,7 @@ export default function TeacherRoom({ student, messages, replies, user, onBack, 
           </div>
           <div className="composer-row">
             <textarea
+              ref={inputRef}
               data-testid="room-reply-input"
               value={text}
               onChange={(e) => setText(e.target.value)}
@@ -263,9 +280,10 @@ export default function TeacherRoom({ student, messages, replies, user, onBack, 
               maxLength={600}
               disabled={!sendTarget}
               placeholder={sendTarget
-                ? `${student?.name || ''}님에게 보낼 답장 (한국어 → ${langShort(lang)} 자동 번역)`
-                : '먼저 이 학생에게 공지나 숙제를 보내 주세요'}
-              className="composer-input"
+                ? `${student?.name || ''}님께 메시지…`
+                : '공지를 먼저 보내 주세요'}
+              aria-label="답장 입력"
+              className="composer-input room-reply-input"
             />
             <button
               type="button"

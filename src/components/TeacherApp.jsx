@@ -540,6 +540,7 @@ export default function TeacherApp({ user, t, onLogout }) {
 
   return (
     <div className="chat-app teacher-app" data-testid="messenger-section">
+      {!(roomUid && roomStudent) && tab !== 'groups' ? (
       <header className="chat-topbar">
         <div className="chat-topbar-left">
           <img src="./icons/icon-192.png" alt="" className="brand-icon" width="38" height="38" />
@@ -555,6 +556,7 @@ export default function TeacherApp({ user, t, onLogout }) {
           <button type="button" className="icon-btn" data-testid="logout-btn" title={t('app.logout')} aria-label={t('app.logout')} onClick={onLogout}>⎋</button>
         </div>
       </header>
+      ) : null}
 
       {roomUid && roomStudent ? (
         <TeacherRoom

@@ -497,7 +497,7 @@ describe('🏘️ 문구 (11개 언어) · 금지어 0건 · SW kct-v1.0.5', () 
 
   it('SW kct-v1.0.6 · 단체방 3개 · 3초 자동 반영 기록', () => {
     const sw = read('public/sw.js');
-    expect(sw).toContain("const VERSION = 'kct-v1.0.6';");
+    expect(sw).toContain("const VERSION = 'kct-v1.0.7';");
     expect(sw).toContain('단체방 3개');
     expect(sw).toContain('global_lounge');
     expect(sw).toContain('global_class');

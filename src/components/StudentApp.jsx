@@ -93,14 +93,14 @@ function TeacherBubble({ m, t, lang, replies, speakingId, onSpeak, onConfirm, co
       <div className="msg-avatar" aria-hidden="true">👩‍🏫</div>
       <div className="msg-col">
         <div className={`bubble bubble-teacher ${m.pinned ? 'bubble-pinned' : ''} ${isReport ? 'bubble-report' : ''}`} data-testid={isReport ? `report-card-${m.id}` : `msg-card-${m.id}`}>
-          <div className="bubble-badges">
-            {m.pinned ? <span data-testid={`msg-pinned-${m.id}`} className="chip chip-amber">{t('msg.pinned')}</span> : null}
-            {isReport ? <span className="chip chip-indigo">{t('msg.reportTitle')}</span> : null}
-            {dueText ? (
-              <span data-testid={`msg-due-${m.id}`} className="chip chip-rose">⏳ {t('msg.due', { date: dueText })}</span>
-            ) : null}
-            <span className="chip chip-muted">{langEnglishName(studentLang)}</span>
-          </div>
+          {(m.pinned || dueText) ? (
+            <div className="bubble-badges">
+              {m.pinned ? <span data-testid={`msg-pinned-${m.id}`} className="chip chip-amber">{t('msg.pinned')}</span> : null}
+              {dueText ? (
+                <span data-testid={`msg-due-${m.id}`} className="chip chip-rose">⏳ {t('msg.due', { date: dueText })}</span>
+              ) : null}
+            </div>
+          ) : null}
 
           {isReport ? (
             <section data-testid={`report-section-${m.id}`} className="report-box">
@@ -210,11 +210,6 @@ function TeacherBubble({ m, t, lang, replies, speakingId, onSpeak, onConfirm, co
 
         <div className="msg-meta">
           <span className="msg-time">{timeKst(m.created_at)}</span>
-          {!replyTargeted ? (
-            <button type="button" className="msg-meta-btn" onClick={() => onSetTarget(m.id)} data-testid={`reply-to-${m.id}`}>
-              ↩️ {t('msg.replyTo')}
-            </button>
-          ) : null}
         </div>
 
         {/* 답장 말풍선 — 내 답장은 오른쪽(노랑), 선생님 답장은 왼쪽(흰색) */}
@@ -226,7 +221,6 @@ function TeacherBubble({ m, t, lang, replies, speakingId, onSpeak, onConfirm, co
             return (
               <div key={r.id || r._id} className="reply-row reply-left" data-testid={`reply-bubble-teacher-${r.id || r._id}`}>
                 <div className="bubble bubble-teacher bubble-reply">
-                  <div className="reply-label">{t('msg.teacherReply')}</div>
                   <p data-testid={`reply-text-${r.id || r._id}`} className="bubble-text bubble-text-sm">{tr}</p>
                   {r.text_ko ? (
                     <>
@@ -246,7 +240,6 @@ function TeacherBubble({ m, t, lang, replies, speakingId, onSpeak, onConfirm, co
             <div key={r.id || r._id} className="reply-row reply-right" data-testid={`reply-bubble-student-${r.id || r._id}`}>
               <span className="msg-time">{timeKst(r.created_at)}</span>
               <div className="bubble bubble-me bubble-reply">
-                <div className="reply-label">{t('msg.myReply')}</div>
                 <p data-testid={`reply-text-${r.id || r._id}`} className="bubble-text bubble-text-sm">{r.text_original || pickTranslation(r, 'translated')}</p>
                 {r.translation_ok === false ? <p className="warn-note">{t('msg.translationFail')}</p> : null}
               </div>
@@ -287,6 +280,11 @@ export default function StudentApp({ user, t, lang, onLangChange, onLogout }) {
   const micRef = useRef(null);
   const toastTimer = useRef(null);
   const aliveRef = useRef(true);
+  const scrollRef = useRef(null);
+  const chatStickRef = useRef(true);
+  const chatCountRef = useRef(null);
+  const showTutorialRef = useRef(showTutorial);
+  showTutorialRef.current = showTutorial;
 
   const showToast = useCallback((msg) => {
     setToast(msg);
@@ -329,6 +327,41 @@ export default function StudentApp({ user, t, lang, onLangChange, onLogout }) {
     try { micRef.current?.abort?.(); } catch { /* noop */ }
     try { if (typeof window !== 'undefined' && window.speechSynthesis) window.speechSynthesis.cancel(); } catch { /* noop */ }
   }, []);
+
+  // 맨 아래 근처에 있을 때만 새 메시지에 자동 스크롤(위로 읽는 중 방해 금지)
+  useEffect(() => {
+    const el = scrollRef.current;
+    if (!el) return undefined;
+    const onScroll = () => {
+      chatStickRef.current = (el.scrollHeight - el.scrollTop - el.clientHeight) < 80;
+    };
+    el.addEventListener('scroll', onScroll, { passive: true });
+    return () => el.removeEventListener('scroll', onScroll);
+  }, []);
+
+  // 방 진입(안내 카드 없을 때) · 새 메시지 도착 · 내가 보낸 직후 → 맨 아래 최신 메시지로
+  useEffect(() => {
+    if (loading) return;
+    const el = scrollRef.current;
+    if (!el) return;
+    const total = messages.length + (replies || []).length;
+    if (chatCountRef.current === null) {
+      chatCountRef.current = total;
+      if (!showTutorialRef.current && total > 0) {
+        requestAnimationFrame(() => { try { el.scrollTop = el.scrollHeight; } catch { /* noop */ } });
+      }
+      return;
+    }
+    if (total !== chatCountRef.current) {
+      const grew = total > chatCountRef.current;
+      chatCountRef.current = total;
+      if (grew && chatStickRef.current) {
+        requestAnimationFrame(() => {
+          try { if (typeof el.scrollTo === 'function') el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' }); else el.scrollTop = el.scrollHeight; } catch { el.scrollTop = el.scrollHeight; }
+        });
+      }
+    }
+  }, [messages, replies, loading]);
 
   const finishTutorial = () => { writeTutorialDone(); setShowTutorial(false); };
 
@@ -560,7 +593,7 @@ export default function StudentApp({ user, t, lang, onLangChange, onLogout }) {
         <VoicePairApp user={user} t={t} lang={lang} />
       ) : (
       <>
-      <main className="chat-scroll" data-testid="teacher-messages-page">
+      <main className="chat-scroll" data-testid="teacher-messages-page" ref={scrollRef}>
         <div className="chat-column">
           {/* 📢 전체 학생 상단 고정 — 2027 시작 가이드 공식 공지 (90초 영상 · 한/영) */}
           <OfficialAnnouncementCard lang={lang} />
@@ -623,7 +656,6 @@ export default function StudentApp({ user, t, lang, onLangChange, onLogout }) {
                       <div className="msg-avatar" aria-hidden="true">👩‍🏫</div>
                       <div className="msg-col">
                         <div className="bubble bubble-teacher bubble-reply">
-                          <div className="reply-label">{t('msg.teacherReply')}</div>
                           <p data-testid={`direct-teacher-text-${rid}`} className="bubble-text">{tr}</p>
                           {r.text_ko ? (
                             <details className="orig-details">
@@ -642,7 +674,6 @@ export default function StudentApp({ user, t, lang, onLangChange, onLogout }) {
                   <div key={rid} className="reply-row reply-right" data-testid={`direct-student-${rid}`}>
                     <span className="msg-time">{timeKst(r.created_at || r.created_ts)}</span>
                     <div className="bubble bubble-me bubble-reply">
-                      <div className="reply-label">{t('app.myMessage')}</div>
                       <p className="bubble-text bubble-text-sm">{r.text_original || pickTranslation(r, 'translated') || r.text_ko || ''}</p>
                       {r.translation_ok === false ? <p className="warn-note">{t('msg.translationFail')}</p> : null}
                     </div>
@@ -661,18 +692,10 @@ export default function StudentApp({ user, t, lang, onLangChange, onLogout }) {
       {/* 하단 입력 바 — 카톡처럼: 입력칸 + 🎤 + 보내기 (v1.0.4: 선생님 메시지가 없어도 항상 열려 있음!) */}
       <footer className="composer-bar" data-testid="composer-bar">
         <div className="composer-inner">
-          {targetMessage ? (
-            <div className="reply-target-chip" data-testid="reply-target-chip">
-              <span className="reply-target-text">↩️ {repliesPreview(targetMessage)}</span>
-              {replyTargetId ? (
-                <button type="button" className="reply-target-x" aria-label={t('msg.close')} onClick={() => setReplyTargetId('')}>×</button>
-              ) : null}
-            </div>
-          ) : null}
           <div className="composer-row">
             <textarea
               id="student-reply-input"
-              ref={(el) => { /* 자동 높이 */ if (el) { el.style.height = 'auto'; el.style.height = `${Math.min(120, Math.max(48, el.scrollHeight))}px`; } }}
+              ref={(el) => { /* 자동 높이 — 1줄 44px부터 최대 96px, 글자 확대에도 안 잘림 */ if (el) { el.style.height = 'auto'; const borderH = Math.max(0, el.offsetHeight - el.clientHeight); el.style.height = `${Math.min(96, Math.max(44, el.scrollHeight + borderH))}px`; } }}
               data-testid={targetMessage ? `reply-input-${targetMessage.id}` : 'reply-input-empty'}
               value={replyText}
               onChange={(e) => { setReplyText(e.target.value); setSentNote(false); setSendErr(false); }}
