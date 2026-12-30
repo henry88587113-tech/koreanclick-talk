@@ -112,6 +112,8 @@ describe('💬 학생이 선생님께 먼저 메시지 보내기 (direct 스레�
     expect(app).toContain('directThreadReplies(replies, user?.uid)');
     expect(app).toContain('data-testid="student-direct-thread"');
     expect(app).toContain('data-testid="first-message-hint"');
+    // 학생이 먼저 메시지를 보내면 '메시지 없음' 환영 카드는 숨김
+    expect(app).toContain('messages.length === 0 && directReplies.length === 0');
     // targetMessage 가 있으면 기존 답장 흐름(sendStudentReply) 그대로
     expect(app).toContain('await sendStudentReply({ message: targetMessage, textOriginal: text, lang: studentLang })');
     expect(app).toContain('await sendStudentDirectMessage({');

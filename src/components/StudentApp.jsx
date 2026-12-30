@@ -572,7 +572,7 @@ export default function StudentApp({ user, t, lang, onLangChange, onLogout }) {
             <div data-testid="teacher-messages-loading" className="state-card">{t('msg.loading')}</div>
           ) : null}
 
-          {!loading && !error && messages.length === 0 ? (
+          {!loading && !error && messages.length === 0 && directReplies.length === 0 ? (
             <div data-testid="teacher-messages-empty" className="welcome-card">
               <div className="welcome-emoji" aria-hidden="true">💬</div>
               <p className="welcome-title">{t('app.roomWelcomeTitle')}</p>
