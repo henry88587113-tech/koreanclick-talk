@@ -26,8 +26,13 @@
      · 방 진입·새 메시지 도착 시 맨 아래 최신 메시지 자동 스크롤 · 선생님 1:1방 들어가면 앱 상단바 숨겨 채팅 영역 75~80%
      · 학생 화면(1:1 + 단체방 3개)도 같은 컴팩트 100dvh flex 레이아웃 · 긴 설명 배지 제거 · 선생님 단체방도 목록만 따로 스크롤
      · 기존 Firestore(student_message_replies · talk_group_messages) · 5분 감시 check.sh · 기능 그대로(₩0)
+   v1.0.8 (2026-12-31): 🎮 게임 방 열기 + 📊 학습 현황 탭 (선생님 전용 · ₩0 · 새 서버 0) —
+     · 단체방 하단 [＋] 서랍 → 큰 [🎮 게임 방 열기] → 빈칸·티키타카·타이핑 중 1개 고르면 battlelingo.com 에 매치룸 자동 생성(실제 방 코드) · 선생님 중계화면 새 창(/broadcast?code=) · 단체방에 「▶ 바로 입장」 카드 자동 전송(talk_group_messages 선택 필드 card·room_url·room_code)
+     · 방탈출은 배틀링고 방탈출 화면으로 딥링크 · 학생은 처음 한 번 배틀링고 무료 로그인 후 방으로 자동 복귀
+     · 📊 학습 현황 탭 — student_history(5대 앱 · 읽기 전용 REST) + recruit_applications_2027 으로 오늘 한 학생 수 · 총 게임 판수 · 실력 오른 학생 수 · 누가 얼마나 했나(초급/중급 · 최근 접속 · 빨간 점) · 날짜별 정확도 꺾은선(SVG) · 게임 인기 막대 · 👏 칭찬 톡 / 📢 격려 톡(1:1 톡방에 초안만 채워 열기 · 자동 발송 아님)
+     · 기존 100dvh flex 초심플 UI · 5분 감시(student_message_replies · talk_group_messages 스키마) 그대로
    · ₩0: 유료 API 없음 · 실시간 구독(onSnapshot) 없음 · 음성/영상 파일 저장 없음 */
-const VERSION = 'kct-v1.0.7';
+const VERSION = 'kct-v1.0.8';
 const CORE = [
   './',
   './index.html',
