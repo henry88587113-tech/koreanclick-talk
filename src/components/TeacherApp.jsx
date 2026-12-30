@@ -44,6 +44,7 @@ import OnboardingCard from './OnboardingCard.jsx';
 import InstallButton from './InstallButton.jsx';
 import BroadcastSheet from './BroadcastSheet.jsx';
 import TeacherRoom from './TeacherRoom.jsx';
+import GroupRoomsAdmin from './GroupRoomsAdmin.jsx';
 
 const LOCAL_PENALTY_KEY = 'kct.penalties.local.v1';
 
@@ -652,6 +653,9 @@ export default function TeacherApp({ user, t, onLogout }) {
               <button type="button" role="tab" aria-selected={tab === 'sent'} data-testid="tab-sent" className={`inbox-tab ${tab === 'sent' ? 'is-on' : ''}`} onClick={() => setTab('sent')}>
                 📢 보낸 공지 <span className="tab-count">{groups.length}</span>
               </button>
+              <button type="button" role="tab" aria-selected={tab === 'groups'} data-testid="tab-groups" className={`inbox-tab ${tab === 'groups' ? 'is-on' : ''}`} onClick={() => setTab('groups')}>
+                🏘️ 단체방
+              </button>
             </div>
 
             {tab === 'chats' ? (
@@ -747,6 +751,8 @@ export default function TeacherApp({ user, t, onLogout }) {
                   );
                 })}
               </section>
+            ) : tab === 'groups' ? (
+              <GroupRoomsAdmin user={user} t={t} showToast={showToast} />
             ) : (
               <section className="sent-section" data-testid="messenger-sent">
                 <div className="sent-filters">

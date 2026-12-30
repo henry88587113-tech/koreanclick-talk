@@ -19,6 +19,7 @@ import OnboardingCard from './OnboardingCard.jsx';
 import OfficialAnnouncementCard from './OfficialAnnouncementCard.jsx';
 import InstallButton from './InstallButton.jsx';
 import VoicePairApp from './VoicePairApp.jsx';
+import GroupRoomsApp from './GroupRoomsApp.jsx';
 
 export const STUDENT_TUTORIAL_KEY = 'kct.tutorial.student.v1';
 
@@ -259,8 +260,12 @@ function TeacherBubble({ m, t, lang, replies, speakingId, onSpeak, onConfirm, co
 
 /* ─────────────── 학생 채팅방 ─────────────── */
 export default function StudentApp({ user, t, lang, onLangChange, onLogout }) {
-  // 학생 화면 탭 — 💬 선생님 메시지(기본, 기존 그대로) ↔ 🎙️ 3분 보이스 짝꿍(독립 탭 · 기존 흐름 안 건드림)
-  const [tab, setTab] = useState(() => (typeof window !== 'undefined' && /(^|[#&?/])voice/.test(window.location.hash || '') ? 'voice' : 'chat'));
+  // 학생 화면 탭 — 💬 선생님(기본, 기존 그대로) ↔ 🏘️ 단체방 3개 ↔ 🎙️ 3분 보이스 짝꿍 (독립 탭 · 기존 흐름 안 건드림)
+  const [tab, setTab] = useState(() => {
+    const hash = typeof window !== 'undefined' ? (window.location.hash || '') : '';
+    if (/(^|[#&?/])groups/.test(hash)) return 'groups';
+    return /(^|[#&?/])voice/.test(hash) ? 'voice' : 'chat';
+  });
   const [messages, setMessages] = useState([]);
   const [replies, setReplies] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -530,6 +535,16 @@ export default function StudentApp({ user, t, lang, onLangChange, onLogout }) {
         <button
           type="button"
           role="tab"
+          aria-selected={tab === 'groups'}
+          data-testid="tab-groups"
+          className={`student-tab ${tab === 'groups' ? 'is-on' : ''}`}
+          onClick={() => setTab('groups')}
+        >
+          🏘️ {t('app.groupTab')}
+        </button>
+        <button
+          type="button"
+          role="tab"
           aria-selected={tab === 'voice'}
           data-testid="tab-voice"
           className={`student-tab ${tab === 'voice' ? 'is-on' : ''}`}
@@ -539,7 +554,9 @@ export default function StudentApp({ user, t, lang, onLangChange, onLogout }) {
         </button>
       </nav>
 
-      {tab === 'voice' ? (
+      {tab === 'groups' ? (
+        <GroupRoomsApp user={user} t={t} lang={lang} />
+      ) : tab === 'voice' ? (
         <VoicePairApp user={user} t={t} lang={lang} />
       ) : (
       <>

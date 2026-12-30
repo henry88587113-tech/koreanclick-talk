@@ -192,7 +192,7 @@ describe('💬 학생이 선생님께 먼저 메시지 보내기 (direct 스레�
 
   it('SW kct-v1.0.4 · 기존 3분 보이스 짝꿍 · 공지 접기·선메시지 기록', () => {
     const sw = read('public/sw.js');
-    expect(sw).toContain("const VERSION = 'kct-v1.0.4';");
+    expect(sw).toContain("const VERSION = 'kct-v1.0.5';");
     expect(sw).toContain('3분 보이스 짝꿍');
     expect(sw).toContain('2027 시작 가이드');
     expect(sw).toContain('direct_<uid>');

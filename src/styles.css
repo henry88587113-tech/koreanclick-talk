@@ -798,3 +798,64 @@ img { max-width: 100%; }
   .voice-title { font-size: 28px; }
   .voice-timer-clock { font-size: 52px; }
 }
+
+/* ═══════════════════════════════════════════════════════════
+   🏘️ 단체방 3개 (v1.0.5 · ₩0) — 학생 독립 탭 + 선생님 관리 탭
+   🌍 전체 라운지 · 🇳🇬 글로벌반 · 🇲🇲 미얀마반
+   ═══════════════════════════════════════════════════════════ */
+.group-scroll { padding-top: 10px; }
+.group-room-tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.group-room-tab {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+  min-height: 92px; padding: 8px 4px; border-radius: 18px; border: 2px solid #cbd5e1; background: #f8fafc;
+  color: #334155; text-align: center; min-width: 0;
+}
+.group-room-tab.is-on { border-color: var(--indigo); background: var(--indigo-50); color: #312e81; box-shadow: 0 0 0 3px rgba(79, 70, 229, .18); }
+.group-room-flag { font-size: 24px; line-height: 1.1; }
+.group-room-name { font-size: 13.5px; font-weight: 800; line-height: 1.2; word-break: keep-all; }
+.group-room-desc { font-size: 10.5px; font-weight: 700; color: #64748b; line-height: 1.25; word-break: keep-all; }
+.group-room-count { font-size: 10.5px; font-weight: 800; color: #64748b; }
+.group-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.group-current { font-size: 18px; font-weight: 800; color: #1e293b; }
+.group-toolbar-actions { display: inline-flex; gap: 6px; flex-wrap: wrap; }
+.group-timeline { display: flex; flex-direction: column; gap: 14px; }
+.group-msg { display: flex; flex-direction: column; gap: 4px; align-items: flex-start; max-width: 100%; }
+.group-msg.is-mine { align-items: flex-end; }
+.group-msg-head { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.group-msg-info { display: inline-flex; align-items: baseline; gap: 6px; }
+.group-msg-name { font-size: 14px; font-weight: 800; color: #334155; }
+.group-bubble { max-width: 92%; word-break: break-word; }
+.group-bubble-teacher { border-color: #c7d2fe; background: #eef2ff; }
+.group-original { margin: 6px 0 0; padding-top: 6px; border-top: 1px dashed rgba(15, 23, 42, .18); font-size: 13px; font-weight: 600; color: #475569; white-space: pre-wrap; }
+.group-tr-note { margin: 6px 0 0; font-size: 12px; font-weight: 800; color: #6366f1; }
+.group-msg-actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; padding: 0 2px; }
+.group-confirm-text { font-size: 12px; font-weight: 800; color: #b45309; }
+.group-danger-btn { background: #ffe4e6; border-color: #fda4af; color: #9f1239; }
+.group-cooldown { margin: 6px 4px 0; font-size: 12px; font-weight: 800; color: #b45309; }
+.group-report-card { width: min(420px, 100%); }
+.group-report-quote { margin: 0; padding: 10px 12px; border-radius: 12px; background: #f8fafc; border: 1px solid var(--line); font-size: 14px; font-weight: 700; color: #334155; }
+
+/* 선생님 — 단체방 관리 탭 */
+.group-admin { display: flex; flex-direction: column; gap: 12px; }
+.group-admin-composer { background: #fff; border: 1px solid var(--line); border-radius: 18px; padding: 12px; display: flex; flex-direction: column; gap: 8px; }
+.group-admin-textarea { min-height: 70px; resize: vertical; }
+.group-admin-composer-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.group-admin-pin-toggle { font-size: 13px; font-weight: 800; color: #475569; display: inline-flex; align-items: center; gap: 4px; }
+.group-admin-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.group-admin-list { display: flex; flex-direction: column; gap: 8px; }
+.group-admin-msg { background: #fff; border: 1px solid var(--line); border-radius: 16px; padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; }
+.group-admin-msg.is-pinned { border-color: #fbbf24; box-shadow: 0 0 0 2px rgba(251, 191, 36, .22); }
+.group-admin-msg.is-deleted { opacity: .62; background: #f8fafc; }
+.group-admin-msg-head { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.group-admin-orig { margin: 0; font-size: 15px; font-weight: 700; color: #0f172a; white-space: pre-wrap; word-break: break-word; }
+.group-admin-ko { margin: 0; font-size: 14px; font-weight: 700; color: #4338ca; white-space: pre-wrap; word-break: break-word; }
+.group-admin-actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.group-admin-reports { background: #fffbeb; border: 1px solid #fde68a; border-radius: 16px; padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; }
+.group-admin-report-row { font-size: 13px; font-weight: 700; color: #92400e; }
+.group-admin-report-quote { font-size: 12px; font-weight: 600; color: #78350f; }
+
+@media (max-width: 420px) {
+  .student-tab { font-size: 12.5px; padding: 0 4px; gap: 3px; }
+  .group-room-name { font-size: 12.5px; }
+  .group-room-desc { font-size: 9.5px; }
+}

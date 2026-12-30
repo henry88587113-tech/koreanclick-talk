@@ -5,6 +5,7 @@
  */
 import { P21_TRANSLATIONS } from './p21Translations.js';
 import { APP_TRANSLATIONS, ZH_MSG } from './uiTranslations.js';
+import { GROUP_TRANSLATIONS } from './groupTranslations.js';
 import { MESSENGER_LANGUAGES, normalizeLangCode } from './messengerCore.js';
 
 export const UI_LOCALE_CODES = ['ko', 'en', 'vi', 'id', 'hi', 'my', 'ja', 'zh', 'es', 'th', 'ar'];
@@ -27,7 +28,7 @@ const DICTS = (() => {
     const dict = {};
     const msg = code === 'zh' ? ZH_MSG : (P21_TRANSLATIONS[code]?.msg || {});
     flatten('msg', msg, dict);
-    flatten('app', APP_TRANSLATIONS[code] || APP_TRANSLATIONS.en || {}, dict);
+    flatten('app', { ...(APP_TRANSLATIONS[code] || APP_TRANSLATIONS.en || {}), ...(GROUP_TRANSLATIONS[code] || GROUP_TRANSLATIONS.en || {}) }, dict);
     out[code] = dict;
   }
   return out;

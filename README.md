@@ -39,6 +39,17 @@
   - 기존 선생님 메시지 답장 흐름·`✅ 확인했어요`·`🎙️ 3분 보이스 짝꿍` 탭은 그대로(회귀 테스트 통과).
   - ⚠️ 말문클릭 `#/teacher-messages`(학생)·관리자 학생 전달함은 선생님 메시지에 붙은 답장만 보므로 이 direct 스레드는 코리언클릭 톡에서만 보입니다.
 
+### 🏘️ 단체방 3개 — 🌍 전체 라운지 · 🇳🇬 글로벌반 · 🇲🇲 미얀마반 (2026-12-30 · SW `kct-v1.0.5`)
+- 학생 화면 탭 **`💬 선생님` ↔ `🏘️ 단체방` ↔ `🎙️ 보이스 짝꿍`** — 단체방은 독립 탭이라 기존 1:1 선생님 톡·보이스 짝꿍 흐름은 그대로.
+- **큰 방 탭 3개** (초1·70대도 3초에 고름): `🌍 전체 라운지`(`room_id: global_lounge`) · `🇳🇬 글로벌반`(`global_class`) · `🇲🇲 미얀마반`(`myanmar_class`).
+- **첫 접속 3초 3단계 안내 카드**: ① 방 고르기 → ② 인사 쓰기 → ③ 자동 번역으로 소통! · 닫으면 다시 안 뜸(`localStorage kct.tutorial.groups.v1`) · `❓` 버튼으로 다시 보기.
+- **글 보내기 + 실시간 보기(무료 · ₩0)**: 내 언어 원문(`text_original`) → 무료 번역 helper(`translateToKorean`, `tier:'free'`)로 한국어(`text_ko`) 저장 · 다른 친구 글은 보는 사람 언어로 화면 번역(`translateFreeText`, 최신 15건 자동 + `🌐 내 언어로 보기` 버튼) · 실패하면 원문 그대로.
+- **학생 안전 장치**: `🚨 신고`(사유 `rude/spam/other` → `talk_group_reports` 저장) · 내 메시지 `🗑 삭제`(소프트 삭제 `deleted:true`) · **도배 방지 3초 쿨다운**.
+- **선생님(관리자) 탭 `🏘️ 단체방`**: 방별 메시지 보기(원문 + 🇰🇷 한국어 번역) · `📌 공지 상단 고정` · `🙈 숨김(소프트)` · `♻️ 복원` · `❌ 완전 삭제`(확인 후) · `🚨 신고 접수` 목록 · `📢 단체방에 공지·응원 보내기`(한국어 원문 → 학생 화면에서 각자 언어로 번역 · 새 글 `📌 공지` 고정 체크).
+- **저장 방식(새 컬렉션 · 규칙 변경 0)**: `talk_group_messages` — `thread:'group'`, `message_id:'group_<room_id>'`, `room_id`, `owner_user_id`(작성자). 1:1 `student_messages` · `student_message_replies`와 **다른 컬렉션이라 섞임 0** (5분 감시 `check.sh`의 `student_message_replies`에도 잡히지 않음). 신고는 `talk_group_reports`(신고자 `owner_user_id`).
+- **라이브 규칙 확인(2026-12-30)**: 비로그인 `talk_group_messages` 읽기 200(공개 읽기) · 비로그인 create 403 · 로그인 학생 create 200 · 본인(owner) delete 200 — 기존 규칙 그대로 동작.
+- 코드: `src/components/GroupRoomsApp.jsx`(학생) · `GroupRoomsAdmin.jsx`(선생님) · `src/lib/groupRoomsCore.js`(순수 로직) · `groupService.js`(Firestore) · `groupTranslations.js`(11개 언어) · `tests/groupRooms.test.js`
+
 ### 🎙️ 3분 보이스 짝꿍 — 학생↔학생 3분 음성 대화 + 취업센터 (1단계 MVP · 2026-12-30 · SW `kct-v1.0.3`)
 - 학생 화면 상단 탭 **`💬 선생님` ↔ `🎙️ 보이스 짝꿍`** — 기존 선생님 메시지·공지·입력 바 흐름은 그대로(기본 탭 = 선생님).
 - **얼굴·전화번호 0%**: `getUserMedia({ audio, video:false })` 만 — 카메라 기능 없음. 무료 STUN WebRTC(`stun.l.google.com` / `stun1`)만 사용, TURN·유료 통화 API 없음. 녹음(`MediaRecorder`) 없음.
@@ -76,7 +87,7 @@ npm run build      # dist/ 빌드 (상대 경로 base './')
 index.html
 public/
   manifest.json         # 코리언클릭 톡 / 클릭톡 · standalone · 아이콘 4종
-  sw.js                 # 네트워크 우선 + 오프라인 캐시 (VERSION = kct-v1.0.4)
+  sw.js                 # 네트워크 우선 + 오프라인 캐시 (VERSION = kct-v1.0.5)
   icons/                # 192 · 512 · maskable · apple-touch · favicon
 src/
   App.jsx               # 로그인 상태 → 역할(관리자=선생님 / 그 외=학생) 자동 분기
